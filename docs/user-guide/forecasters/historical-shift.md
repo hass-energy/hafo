@@ -78,15 +78,16 @@ The `forecast` attribute contains a list of points:
 
 ```yaml
 forecast:
-  - datetime: '2025-01-15T10:00:00+00:00'
-    native_value: 2.5
-  - datetime: '2025-01-15T11:00:00+00:00'
-    native_value: 3.1
-  - datetime: '2025-01-15T12:00:00+00:00'
-    native_value: 2.8
+  - time: '2025-01-15T10:00:00+00:00'
+    value: 2.5
+  - time: '2025-01-15T11:00:00+00:00'
+    value: 3.1
+  - time: '2025-01-15T12:00:00+00:00'
+    value: 2.8
 ```
 
-This format is compatible with other Home Assistant integrations that consume forecast data.
+Each value is the average over the hour that starts at its time.
+The `interpolation_mode` attribute is `previous`, which tells HAEO to hold each value until the next point.
 
 ## Limitations
 
