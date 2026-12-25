@@ -13,10 +13,11 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 import numpy as np
 
+from . import const
 from .calendar import Calendar, epoch_hour, hour_time
-from .const import CONF_FORECAST_TYPE, CONF_HISTORY_DAYS, CONF_OUTPUTS, DOMAIN, FORECAST_TYPE_HISTORICAL_SHIFT
+from .const import CONF_FORECAST_DAYS, CONF_FORECAST_TYPE, CONF_HISTORY_DAYS, CONF_OUTPUTS, DOMAIN
 from .errors import ForecastError, Reason
-from .forecasters import QUANTILES, Forecaster, HistoricalShift, Problem
+from .forecasters import QUANTILES, Forecaster, HistoricalShift, Problem, TypicalWeek
 from .history import async_get_history
 
 _LOGGER = logging.getLogger(__name__)
@@ -47,10 +48,14 @@ class ForecastResult:
 
 def create_forecaster(settings: Mapping[str, Any]) -> Forecaster:
     """Return the forecaster a forecast's settings ask for."""
-    if settings[CONF_FORECAST_TYPE] == FORECAST_TYPE_HISTORICAL_SHIFT:
-        return HistoricalShift(settings[CONF_HISTORY_DAYS])
-    msg = f"Unknown forecast type: {settings[CONF_FORECAST_TYPE]}"
-    raise ValueError(msg)
+    match settings[CONF_FORECAST_TYPE]:
+        case const.FORECAST_TYPE_HISTORICAL_SHIFT:
+            return HistoricalShift(settings[CONF_HISTORY_DAYS])
+        case const.FORECAST_TYPE_TYPICAL_WEEK:
+            return TypicalWeek(settings[CONF_FORECAST_DAYS])
+        case unknown:
+            msg = f"Unknown forecast type: {unknown}"
+            raise ValueError(msg)
 
 
 class ForecastCoordinator(DataUpdateCoordinator[dict[str, ForecastResult]]):

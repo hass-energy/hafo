@@ -11,13 +11,16 @@ import voluptuous as vol
 
 from .calendar import epoch_hour
 from .const import (
+    CONF_FORECAST_DAYS,
     CONF_FORECAST_TYPE,
     CONF_HISTORY_DAYS,
     CONF_OUTPUTS,
+    DEFAULT_FORECAST_DAYS,
     DEFAULT_HISTORY_DAYS,
     DOMAIN,
     EQUATION_DOMAINS,
     FORECAST_TYPE_HISTORICAL_SHIFT,
+    FORECAST_TYPE_TYPICAL_WEEK,
 )
 from .coordinator import create_forecaster
 from .equation import with_names
@@ -26,25 +29,36 @@ from .frontend import EquationsSelector, async_register_frontend
 from .history import async_get_history
 
 
-def _schema(current: Mapping[str, Any]) -> vol.Schema:
-    """Return the fields of a forecast, filled in with its current settings."""
+def _days(maximum: int) -> vol.All:
+    """Return a field for a whole number of days."""
+    return vol.All(
+        selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=1, max=maximum, step=1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="days"
+            )
+        ),
+        vol.Coerce(int),
+    )
+
+
+# What each type of forecast asks for, in the order it is shown
+FIELDS = {
+    FORECAST_TYPE_HISTORICAL_SHIFT: (CONF_OUTPUTS, CONF_HISTORY_DAYS),
+    FORECAST_TYPE_TYPICAL_WEEK: (CONF_OUTPUTS, CONF_FORECAST_DAYS),
+}
+
+
+def _schema(settings: Mapping[str, Any]) -> vol.Schema:
+    """Return the fields of a type of forecast, filled in with its current settings."""
+    fields: dict[str, tuple[Any, Any]] = {
+        CONF_OUTPUTS: ([], EquationsSelector({"domains": list(EQUATION_DOMAINS)})),
+        CONF_HISTORY_DAYS: (DEFAULT_HISTORY_DAYS, _days(30)),
+        CONF_FORECAST_DAYS: (DEFAULT_FORECAST_DAYS, _days(14)),
+    }
     return vol.Schema(
         {
-            vol.Required(CONF_OUTPUTS, default=current.get(CONF_OUTPUTS, [])): EquationsSelector(
-                {"domains": list(EQUATION_DOMAINS)}
-            ),
-            vol.Required(CONF_HISTORY_DAYS, default=current.get(CONF_HISTORY_DAYS, DEFAULT_HISTORY_DAYS)): vol.All(
-                selector.NumberSelector(
-                    selector.NumberSelectorConfig(
-                        min=1,
-                        max=30,
-                        step=1,
-                        mode=selector.NumberSelectorMode.BOX,
-                        unit_of_measurement="days",
-                    )
-                ),
-                vol.Coerce(int),
-            ),
+            vol.Required(name, default=settings.get(name, fields[name][0])): fields[name][1]
+            for name in FIELDS[settings[CONF_FORECAST_TYPE]]
         }
     )
 
@@ -72,20 +86,38 @@ class HafoConfigFlow(ConfigFlow, domain=DOMAIN):
         """Get the options flow for this handler."""
         return HafoOptionsFlow()
 
-    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Choose what to forecast."""
+    def __init__(self) -> None:
+        """Initialize without a type of forecast."""
+        self._type = ""
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:  # noqa: ARG002
+        """Choose how to forecast."""
         await async_register_frontend(self.hass)
+        return self.async_show_menu(step_id="user", menu_options=list(FIELDS))
+
+    async def async_step_historical_shift(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Repeat past days."""
+        self._type = FORECAST_TYPE_HISTORICAL_SHIFT
+        return await self.async_step_settings()
+
+    async def async_step_typical_week(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Average past weeks."""
+        self._type = FORECAST_TYPE_TYPICAL_WEEK
+        return await self.async_step_settings()
+
+    async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose what to forecast."""
+        settings = {CONF_FORECAST_TYPE: self._type, **(user_input or {})}
         problem: str | None = None
         if user_input is not None:
-            settings = {CONF_FORECAST_TYPE: FORECAST_TYPE_HISTORICAL_SHIFT, **user_input}
             problem = await _async_problem(self.hass, settings)
             if problem is None:
                 self._async_abort_entries_match(settings)
                 title = ", ".join(with_names(self.hass, output) for output in settings[CONF_OUTPUTS])
                 return self.async_create_entry(title=title, data=settings)
         return self.async_show_form(
-            step_id="user",
-            data_schema=_schema(user_input or {}),
+            step_id="settings",
+            data_schema=_schema(settings),
             errors={CONF_OUTPUTS: "equation"} if problem else {},
             description_placeholders={"problem": problem or ""},
         )

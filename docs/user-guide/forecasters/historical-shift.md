@@ -1,6 +1,6 @@
-# Historical Shift Forecaster
+# Repeat past days
 
-The Historical Shift forecaster is HAFO's primary algorithm for generating forecasts from entity history.
+This forecaster, also called historical shift, copies what happened some days ago.
 
 ## How It Works
 

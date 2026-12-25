@@ -27,8 +27,10 @@ def _shown(result: ConfigFlowResult) -> dict[str, Any]:
     return cast("dict[str, Any]", result)
 
 
-async def _create(hass: HomeAssistant, values: dict[str, Any]) -> dict[str, Any]:
-    form = _shown(await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER}))
+async def _create(hass: HomeAssistant, values: dict[str, Any], kind: str = "historical_shift") -> dict[str, Any]:
+    menu = _shown(await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER}))
+    assert menu["type"] is FlowResultType.MENU
+    form = _shown(await hass.config_entries.flow.async_configure(menu["flow_id"], {"next_step_id": kind}))
     assert (form["type"], form["errors"]) == (FlowResultType.FORM, {})
     return _shown(await hass.config_entries.flow.async_configure(form["flow_id"], values))
 
@@ -45,6 +47,22 @@ async def test_create(hass: HomeAssistant) -> None:
         "outputs": ["sensor.load", EQUATION],
         "history_days": 3,
     }
+
+
+@pytest.mark.parametrize(
+    ("kind", "settings"),
+    [("historical_shift", {"history_days": 1}), ("typical_week", {"forecast_days": 2})],
+)
+async def test_each_type_has_its_own_settings(hass: HomeAssistant, kind: str, settings: dict[str, int]) -> None:
+    """A type only asks for what it uses, and forecasts with it."""
+    created = await _create(hass, {"outputs": ["sensor.load"], **settings}, kind)
+    await hass.async_block_till_done()
+    assert created["data"] == {"forecast_type": kind, "outputs": ["sensor.load"], **settings}
+    state = hass.states.get("sensor.load_forecast")
+    assert state is not None
+    assert len(state.attributes["forecast"]) == 24 * next(iter(settings.values()))
+    assert {key: state.attributes[key] for key in settings} == settings
+    assert state.attributes["forecast_type"] == kind
 
 
 @pytest.mark.parametrize(

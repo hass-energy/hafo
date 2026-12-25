@@ -7,8 +7,9 @@ HAFO creates forecast helpers through the Home Assistant UI.
 1. Go to **Settings** → **Devices & Services** → **Helpers**
 2. Click **Create Helper**
 3. Search for **Forecast** and select it
-4. Choose the outputs and the history days
-5. Click **Submit**
+4. Choose how to forecast, see [Forecasters](forecasters/index.md)
+5. Choose the outputs and the other settings
+6. Click **Submit**
 
 The first time you open the form after installing HAFO, the box for the outputs can be missing.
 Reload the page, twice if it is still missing, and open the form again.
@@ -34,7 +35,14 @@ Units are converted where they can be, so one sensor can be in W and another in 
 The result is in the unit of the first one.
 An hour that any of the sensors has no reading for is left out.
 
+### Forecast days
+
+How many days ahead to forecast.
+Every forecaster but Repeat past days asks for this.
+
 ### History Days
+
+Only for Repeat past days.
 
 How many days ago to repeat.
 The forecast reaches the same number of days ahead.
@@ -55,6 +63,8 @@ To change the configuration after creation:
 2. Find your forecast helper and click **Configure**
 3. Adjust the settings
 4. Click **Submit**
+
+To forecast in another way, create another helper.
 
 Changing an equation makes a new sensor for it and removes the old one, as they measure different things.
 
