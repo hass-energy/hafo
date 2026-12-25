@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import Any, ClassVar, Final, Self
 
@@ -11,6 +11,8 @@ from numpy.typing import NDArray
 
 from custom_components.hafo.calendar import HOURS_PER_DAY, Calendar, Floats
 from custom_components.hafo.const import CONF_ADVANCED, CONF_FORECAST_DAYS, CONF_INPUTS, CONF_OUTPUTS
+
+from .limits import Limits
 
 # The low end, middle and high end of the likely range, by the share of outcomes expected to be lower
 QUANTILES: Final = {"p10": 0.1, "p50": 0.5, "p90": 0.9}
@@ -68,7 +70,10 @@ class Forecaster(ABC):
         uses_inputs: Whether it learns from inputs.
         lookback_days: How many past days are used.
         min_days: How many days of readings an output needs.
+        spike_reach: How many times as far from the median as ordinary readings a reading can go, before it is taken
+            for a spike that would do more harm than good.
         days: How many days are forecast.
+        limits: The lowest and highest the output can be.
 
     """
 
@@ -77,8 +82,10 @@ class Forecaster(ABC):
     uses_inputs: ClassVar[bool] = False
     lookback_days: ClassVar[int]
     min_days: ClassVar[int] = 0
+    spike_reach: ClassVar[float] = 2
 
     days: int
+    limits: Limits = field(default=Limits(), kw_only=True)
 
     @classmethod
     def setting_names(cls) -> tuple[str, ...]:
@@ -89,7 +96,7 @@ class Forecaster(ABC):
     @classmethod
     def from_settings(cls, settings: Mapping[str, Any]) -> Self:
         """Return the forecaster with a forecast's settings."""
-        return cls(settings[cls.days_setting])
+        return cls(settings[cls.days_setting], limits=Limits.from_settings(settings))
 
     @property
     def history_hours(self) -> int:
@@ -101,6 +108,12 @@ class Forecaster(ABC):
         """Return how many hours are forecast."""
         return self.days * HOURS_PER_DAY
 
-    @abstractmethod
     def forecast(self, problem: Problem) -> Forecast:
-        """Forecast the hours after the problem's history."""
+        """Forecast the hours after the problem's history, within the limits."""
+        output = self.limits.clip_readings(problem.output, self.spike_reach)
+        found = self._forecast(replace(problem, output=output))
+        return Forecast(self.limits.clip_forecast(found.values), self.limits.clip_forecast(found.quantiles))
+
+    @abstractmethod
+    def _forecast(self, problem: Problem) -> Forecast:
+        """Forecast the hours after the problem's history, whose readings are within the limits."""

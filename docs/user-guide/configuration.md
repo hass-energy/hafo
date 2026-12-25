@@ -67,22 +67,26 @@ The forecast reaches the same number of days ahead.
 These are hidden until you open the **Advanced** section.
 Every forecaster has them.
 
-| Setting            | Description                                      | Default |
-| ------------------ | ------------------------------------------------ | ------- |
-| Lowest real value  | Readings below this are faults, and are left out | None    |
-| Highest real value | Readings above this are faults, and are left out | None    |
+| Setting       | Description                  | Default   |
+| ------------- | ---------------------------- | --------- |
+| Lowest value  | The least the outputs can be | Automatic |
+| Highest value | The most the outputs can be  | Automatic |
 
-A sensor that reports nonsense for a moment can mislead a forecast for weeks.
+Each is one of these:
+
+- **Automatic**: only rare spikes in the history are cut down, so that they don't distort the forecast for weeks.
+    How far a reading can go depends on the forecaster, and Repeat past days has no limit.
+- **None**: every reading counts in full.
+- **A number**, which you type in: readings past it count as if they were at it, and the forecast and its likely range never go past it.
+
+A lowest value of 0 keeps the forecast of a sensor that is never negative, such as solar power, from going below 0.
+
 HAFO can't tell a fault from something that is rare but real, and you can.
-For example, a house with a 15 kW connection can't use 1,000 kW, but an electricity price can jump to a hundred times its usual level.
+An electricity price can jump to a hundred times its usual level, which Automatic would cut down.
+With the most the price can be as the highest value, such a jump counts in full, and a faulty reading of thousands doesn't.
 
-Set them well beyond anything that can really happen, not to what is usual.
-A setting that would leave out real readings makes the forecast blind to them.
-
-They apply to the average of each hour, as that is what the recorder keeps.
-A fault of a second is spread over its hour, so the hour's average can still look real.
-
-They are in the unit of the outputs, and apply to the result of an equation, not to each of its sensors.
+They are in the unit of the outputs, and apply to the average of each hour, as that is what the recorder keeps.
+For an equation they apply to its result, not to each of its sensors.
 Outputs that need different ones go in helpers of their own.
 
 ## Modifying Settings
