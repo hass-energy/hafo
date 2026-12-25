@@ -48,7 +48,7 @@ async def test_a_version_1_entry_keeps_its_sensor(recorded_hass: HomeAssistant) 
         "history_days": 2,
         "advanced": ADVANCED,
     }
-    assert [found.entity_id for found in registry.entities.values() if not found.disabled] == [known.entity_id]
+    assert [found.entity_id for found in registry.entities.values()] == [known.entity_id]
     state = recorded_hass.states.get("sensor.renamed")
     assert state is not None
     assert [point["value"] for point in state.attributes["forecast"]] == WEEK[-48:].tolist()
