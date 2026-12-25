@@ -102,8 +102,20 @@ async def test_no_range_yet(hass: HomeAssistant) -> None:
     assert _state(hass, "sensor.recent_forecast_90").state == "unavailable"
 
 
-async def test_an_output_without_history_leaves_the_others_working(hass: HomeAssistant) -> None:
-    """Only its own sensor is unavailable."""
-    await async_setup_forecast(hass, ["sensor.new", "sensor.load"])
-    assert _state(hass, "sensor.new_forecast").state == "unavailable"
+async def test_a_device_class_of_its_own(hass: HomeAssistant) -> None:
+    """A template sensor can have a device class that Home Assistant doesn't know."""
+    hass.states.async_set("sensor.load", "1.0", {"unit_of_measurement": "kW", "device_class": "magic"})
+    await async_setup_forecast(hass, ["sensor.load"])
+    assert "device_class" not in _state(hass, "sensor.load_forecast").attributes
+
+
+@pytest.mark.parametrize("output", ["sensor.new", "sensor.load / (sensor.load - sensor.load)"])
+async def test_an_output_without_history_leaves_the_others_working(hass: HomeAssistant, output: str) -> None:
+    """Only its own sensor is unavailable, also when its equation never has a result."""
+    entry = await async_setup_forecast(hass, [output, "sensor.load"])
+    assert list(entry.runtime_data.data) == ["sensor.load"]
+    sensors = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    enabled = {sensor.entity_id for sensor in sensors if not sensor.disabled}
+    (missing,) = enabled - {"sensor.load_forecast"}
+    assert _state(hass, missing).state == "unavailable"
     assert float(_state(hass, "sensor.load_forecast").state) > 0
