@@ -29,11 +29,10 @@
     return null;
   }
 
-  let target = el;
-
-  // Walk up through shadow DOM to find the nearest clickable ancestor
-  const clickableParent = closestAcrossShadow(el, clickableSelector);
-  if (clickableParent) target = clickableParent;
+  // Walk up through shadow DOM to find the nearest clickable ancestor.
+  // Marking only the text would look as if that were all there is to click.
+  let target = closestAcrossShadow(el, clickableSelector);
+  if (!target) throw new Error(`Nothing clickable around ${el.outerHTML.slice(0, 200)}`);
 
   // More specific overrides below — these take priority over the generic match
 
@@ -73,7 +72,12 @@
     target = haWrapper || roleItem;
   }
 
+  // Around the element, but inside the window, as an element can reach its edge
   const targetRect = target.getBoundingClientRect();
+  const left = Math.max(targetRect.left - 3, 0);
+  const top = Math.max(targetRect.top - 3, 0);
+  const right = Math.min(targetRect.right + 3, document.documentElement.clientWidth);
+  const bottom = Math.min(targetRect.bottom + 3, document.documentElement.clientHeight);
   const computedStyle = getComputedStyle(target);
   const borderRadius = computedStyle.borderRadius || "0px";
 
@@ -82,10 +86,10 @@
   overlay.setAttribute("popover", "manual");
   overlay.style.cssText = `
     position: fixed;
-    left: ${targetRect.left - 3}px;
-    top: ${targetRect.top - 3}px;
-    width: ${targetRect.width + 6}px;
-    height: ${targetRect.height + 6}px;
+    left: ${left}px;
+    top: ${top}px;
+    width: ${right - left}px;
+    height: ${bottom - top}px;
     border: 3px solid rgba(255, 0, 0, 0.9);
     border-radius: ${borderRadius};
     box-shadow: 0 0 15px 5px rgba(255, 0, 0, 0.4);
