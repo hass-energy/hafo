@@ -54,7 +54,7 @@ Each is found by being in the package, and `create_forecaster()` in `coordinator
 
 Exposes the forecast data to Home Assistant.
 Provides the forecast as both state (current value) and attributes (full series).
-The low and high end of the likely range have sensors too, which are disabled by default.
+Each point of the series has its likely range next to its value.
 
 ## Data Flow
 
