@@ -1,0 +1,26 @@
+"""Keep rare spikes from misleading a forecaster."""
+
+import numpy as np
+
+from custom_components.hafo.calendar import Floats
+
+# Readings are ordinary up to where only this percentage of them is more extreme
+RARE_PERCENT = 1.0
+
+
+def without_spikes(output: Floats) -> Floats:
+    """Return an output with its rare spikes cut down.
+
+    A price can jump to a hundred times its usual level for one hour. That hour
+    would count more than months of others in an average or a least squares fit,
+    and distort forecasts for weeks. Readings can go as far past the ordinary
+    ones as those are from the median.
+    """
+    readings = output[np.isfinite(output)]
+    if not len(readings):
+        return output
+    low, middle, high = np.percentile(readings, [RARE_PERCENT, 50, 100 - RARE_PERCENT])
+    # Where nearly all readings are the same, the others are what there is to learn about
+    lowest = 2 * low - middle if low < middle else -np.inf
+    highest = 2 * high - middle if high > middle else np.inf
+    return np.clip(output, lowest, highest)

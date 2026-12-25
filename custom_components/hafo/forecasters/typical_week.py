@@ -8,6 +8,7 @@ from custom_components.hafo.calendar import HOURS_PER_DAY
 
 from .base import Forecast, Problem
 from .quantiles import quantiles_of
+from .spikes import without_spikes
 
 LOOKBACK_DAYS = 180
 HALF_LIFE_DAYS = 21.0
@@ -40,6 +41,6 @@ class TypicalWeek:
         recency = np.exp2((past - problem.origin) / (HALF_LIFE_DAYS * HOURS_PER_DAY))
         weight = (hour[ahead] == hour[past]) * likeness * recency
         total = weight.sum(axis=1)
-        output = problem.output[past]
+        output = without_spikes(problem.output)[past]
         values = np.divide(weight @ output, total, out=np.full(len(ahead), np.nan), where=total > 0)
         return Forecast(values, np.column_stack([quantiles_of(output[row > 0], row[row > 0]) for row in weight]))

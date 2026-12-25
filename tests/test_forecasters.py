@@ -10,6 +10,7 @@ import pytest
 
 from custom_components.hafo.calendar import Calendar, Floats, epoch_hour
 from custom_components.hafo.forecasters import QUANTILES, Forecaster, HistoricalShift, Problem, TypicalWeek
+from custom_components.hafo.forecasters.spikes import without_spikes
 
 SYDNEY = ZoneInfo("Australia/Sydney")
 
@@ -175,3 +176,17 @@ def test_no_range_from_a_few_readings(forecaster: Forecaster) -> None:
     forecast = forecaster.forecast(Problem(CALENDAR, output))
     assert np.isfinite(forecast.values).all()
     assert np.isnan(forecast.quantiles).all()
+
+
+@pytest.mark.parametrize("forecaster", LEARNING)
+def test_one_huge_reading_barely_changes_a_forecast(forecaster: Forecaster) -> None:
+    """A price that once jumped to a hundred times its usual level isn't expected to again."""
+    spiked = LOAD[:HISTORY].copy()
+    spiked[-30:-28] = 250.0
+    assert _error(_forecast(forecaster, spiked), LOAD[HISTORY:]) < 0.3
+
+
+def test_what_rarely_happens_is_not_a_spike_when_nothing_else_does() -> None:
+    """A pump that runs for one hour in 200 is all there is to see of it."""
+    running = (np.arange(HISTORY) % 200 == 0).astype(np.float64)
+    np.testing.assert_array_equal(without_spikes(running), running)
