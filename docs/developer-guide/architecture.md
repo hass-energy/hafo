@@ -70,6 +70,6 @@ Its class attributes say what it is called and which settings it needs, so nothi
 To add a new forecasting algorithm:
 
 1. Create a module in `forecasters/` with a subclass of `Forecaster`
-2. Set its class attributes, which `base.py` describes, and write its `forecast()`
+2. Set its class attributes, which `base.py` describes, and write its `_forecast()`
 3. Add its name and a line about it to the `menu_options` in `translations/en.json`
 4. Add documentation
