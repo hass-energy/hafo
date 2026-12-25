@@ -7,22 +7,23 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.event import async_track_time_change
+from homeassistant.core import CoreState, HomeAssistant
+from homeassistant.helpers.event import async_track_utc_time_change
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 import numpy as np
 
-from . import const
 from .calendar import Calendar, epoch_hour, hour_time
-from .const import CONF_FORECAST_DAYS, CONF_FORECAST_TYPE, CONF_HISTORY_DAYS, CONF_OUTPUTS, DOMAIN
+from .const import CONF_FORECAST_TYPE, CONF_OUTPUTS, DOMAIN
 from .errors import ForecastError, Reason
-from .forecasters import QUANTILES, Forecaster, HistoricalShift, Problem, TypicalWeek
+from .forecasters import FORECASTERS, QUANTILES, Forecaster, Problem
 from .history import async_get_history
 
 _LOGGER = logging.getLogger(__name__)
 
-# The recorder adds up an hour's statistics seconds after it ends, and nothing changes until the next hour
+# The recorder adds up an hour's statistics seconds after it ends, and nothing changes until the next hour.
+# Its hours are those of UTC, which start at half past in some time zones.
 UPDATE_MINUTE = 1
 
 type HafoConfigEntry = ConfigEntry[ForecastCoordinator]
@@ -48,14 +49,11 @@ class ForecastResult:
 
 def create_forecaster(settings: Mapping[str, Any]) -> Forecaster:
     """Return the forecaster a forecast's settings ask for."""
-    match settings[CONF_FORECAST_TYPE]:
-        case const.FORECAST_TYPE_HISTORICAL_SHIFT:
-            return HistoricalShift(settings[CONF_HISTORY_DAYS])
-        case const.FORECAST_TYPE_TYPICAL_WEEK:
-            return TypicalWeek(settings[CONF_FORECAST_DAYS])
-        case unknown:
-            msg = f"Unknown forecast type: {unknown}"
-            raise ValueError(msg)
+    forecast_type = settings[CONF_FORECAST_TYPE]
+    if forecast_type not in FORECASTERS:
+        msg = f"Unknown forecast type: {forecast_type}"
+        raise ValueError(msg)
+    return FORECASTERS[forecast_type].from_settings(settings)
 
 
 class ForecastCoordinator(DataUpdateCoordinator[dict[str, ForecastResult]]):
@@ -74,10 +72,13 @@ class ForecastCoordinator(DataUpdateCoordinator[dict[str, ForecastResult]]):
         """Make the first forecast, then a new one each hour until the entry unloads."""
         await self.async_config_entry_first_refresh()
         self.config_entry.async_on_unload(
-            async_track_time_change(self.hass, self._async_hourly_update, minute=UPDATE_MINUTE, second=0)
+            async_track_utc_time_change(self.hass, self._async_update_again, minute=UPDATE_MINUTE, second=0)
         )
+        if self.hass.state is not CoreState.running:
+            # The integrations that provide the entities may not have loaded yet
+            self.config_entry.async_on_unload(async_at_started(self.hass, self._async_update_again))
 
-    async def _async_hourly_update(self, _now: datetime) -> None:
+    async def _async_update_again(self, _event: object) -> None:
         await self.async_refresh()
 
     async def _async_update_data(self) -> dict[str, ForecastResult]:

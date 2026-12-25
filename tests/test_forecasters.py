@@ -9,7 +9,9 @@ import numpy as np
 import pytest
 
 from custom_components.hafo.calendar import Calendar, Floats, epoch_hour
-from custom_components.hafo.forecasters import QUANTILES, Forecaster, HistoricalShift, Problem, TypicalWeek
+from custom_components.hafo.forecasters import QUANTILES, Forecaster, Problem
+from custom_components.hafo.forecasters.historical_shift import HistoricalShift
+from custom_components.hafo.forecasters.typical_week import TypicalWeek
 
 SYDNEY = ZoneInfo("Australia/Sydney")
 
