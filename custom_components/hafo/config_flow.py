@@ -6,15 +6,19 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .const import (
+    CONF_ADVANCED,
     CONF_FORECAST_DAYS,
     CONF_FORECAST_TYPE,
+    CONF_HIGHEST,
     CONF_HISTORY_DAYS,
     CONF_INPUTS,
+    CONF_LOWEST,
     CONF_OUTPUTS,
     DEFAULT_FORECAST_DAYS,
     DEFAULT_HISTORY_DAYS,
@@ -40,6 +44,14 @@ def _days(maximum: int) -> vol.All:
     )
 
 
+def _advanced() -> section:
+    """Return the fields that most forecasts can do without, which start out hidden."""
+    number = selector.NumberSelector(selector.NumberSelectorConfig(step="any", mode=selector.NumberSelectorMode.BOX))
+    return section(
+        vol.Schema({vol.Optional(CONF_LOWEST): number, vol.Optional(CONF_HIGHEST): number}), {"collapsed": True}
+    )
+
+
 def _schema(settings: Mapping[str, Any]) -> vol.Schema:
     """Return the fields of a type of forecast, filled in with its current settings."""
     equations = EquationsSelector({"domains": list(EQUATION_DOMAINS)})
@@ -48,6 +60,7 @@ def _schema(settings: Mapping[str, Any]) -> vol.Schema:
         CONF_OUTPUTS: (vol.Required, [], equations),
         CONF_HISTORY_DAYS: (vol.Required, DEFAULT_HISTORY_DAYS, _days(30)),
         CONF_FORECAST_DAYS: (vol.Required, DEFAULT_FORECAST_DAYS, _days(14)),
+        CONF_ADVANCED: (vol.Required, {}, _advanced()),
     }
     schema: dict[vol.Marker, Any] = {}
     for name in FORECASTERS[settings[CONF_FORECAST_TYPE]].setting_names():

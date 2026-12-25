@@ -17,6 +17,7 @@ class Reason(StrEnum):
     NO_HISTORY = "no_history"
     TOO_LITTLE_HISTORY = "too_little_history"
     INCOMPATIBLE_UNITS = "incompatible_units"
+    OUTSIDE_LIMITS = "outside_limits"
 
 
 class ForecastError(HomeAssistantError):

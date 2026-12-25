@@ -10,6 +10,9 @@ CONF_INPUTS: Final = "inputs"
 CONF_OUTPUTS: Final = "outputs"
 CONF_HISTORY_DAYS: Final = "history_days"
 CONF_FORECAST_DAYS: Final = "forecast_days"
+CONF_ADVANCED: Final = "advanced"
+CONF_LOWEST: Final = "lowest"
+CONF_HIGHEST: Final = "highest"
 
 # Default values
 DEFAULT_HISTORY_DAYS: Final = 7

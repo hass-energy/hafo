@@ -62,6 +62,29 @@ The forecast reaches the same number of days ahead.
 
 **Example:** With 7 days, the power usage from last Monday 2pm becomes the forecast for next Monday 2pm.
 
+### Advanced
+
+These are hidden until you open the **Advanced** section.
+Every forecaster has them.
+
+| Setting            | Description                                      | Default |
+| ------------------ | ------------------------------------------------ | ------- |
+| Lowest real value  | Readings below this are faults, and are left out | None    |
+| Highest real value | Readings above this are faults, and are left out | None    |
+
+A sensor that reports nonsense for a moment can mislead a forecast for weeks.
+HAFO can't tell a fault from something that is rare but real, and you can.
+For example, a house with a 15 kW connection can't use 1,000 kW, but an electricity price can jump to a hundred times its usual level.
+
+Set them well beyond anything that can really happen, not to what is usual.
+A setting that would leave out real readings makes the forecast blind to them.
+
+They apply to the average of each hour, as that is what the recorder keeps.
+A fault of a second is spread over its hour, so the hour's average can still look real.
+
+They are in the unit of the outputs, and apply to the result of an equation, not to each of its sensors.
+Outputs that need different ones go in helpers of their own.
+
 ## Modifying Settings
 
 To change the configuration after creation:

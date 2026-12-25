@@ -10,7 +10,7 @@ from pytest_homeassistant_custom_component.components.recorder.common import asy
 
 from custom_components.hafo.calendar import Floats, epoch_hour, hour_time
 from custom_components.hafo.errors import ForecastError
-from custom_components.hafo.history import Series, async_get_history, evaluate
+from custom_components.hafo.history import Limits, Series, async_get_history, evaluate
 
 from .recorder import async_add_sensor
 
@@ -98,6 +98,30 @@ async def test_readings_a_sensor_was_stuck_on_are_unknown(
     found = (await async_get_history(recorded_hass, ["sensor.load"], start, len(readings)))["sensor.load"]
     assert isinstance(found, Series)
     assert np.flatnonzero(np.isnan(found.values)).tolist() == list(range(50, 98))
+
+
+@pytest.mark.parametrize(
+    ("limits", "expected"),
+    [
+        ({"lowest": 0.0, "highest": 20.0}, [np.nan, 0, 10.9, np.nan]),
+        ({"lowest": 0.0}, [np.nan, 0, 10.9, 6553.5]),
+        ({"highest": 20.0}, [-1, 0, 10.9, np.nan]),
+        ({}, [-1, 0, 10.9, 6553.5]),
+    ],
+)
+async def test_faults_are_unknown(
+    recorded_hass: HomeAssistant, limits: dict[str, float], expected: list[float]
+) -> None:
+    """Only the user knows that a price of 10.9 is real, and that one of 6553.5 isn't."""
+    await async_add_sensor(recorded_hass, "sensor.price", [-1, 0, 10.9, 6553.5], name="Price")
+    start = epoch_hour(dt_util.utcnow()) - 4
+    real = {"sensor.price": Limits.from_settings({"advanced": limits})}
+    equations = ["sensor.price", "sensor.price * 2"]
+    found, other = (await async_get_history(recorded_hass, equations, start, 4, real)).values()
+    assert isinstance(found, Series)
+    np.testing.assert_array_equal(found.values, expected)
+    assert isinstance(other, Series)
+    assert np.isfinite(other.values).all()
 
 
 async def test_an_energy_meter_has_no_average(recorded_hass: HomeAssistant) -> None:

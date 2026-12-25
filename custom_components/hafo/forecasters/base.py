@@ -10,7 +10,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from custom_components.hafo.calendar import HOURS_PER_DAY, Calendar, Floats
-from custom_components.hafo.const import CONF_FORECAST_DAYS, CONF_INPUTS, CONF_OUTPUTS
+from custom_components.hafo.const import CONF_ADVANCED, CONF_FORECAST_DAYS, CONF_INPUTS, CONF_OUTPUTS
 
 # The low end, middle and high end of the likely range, by the share of outcomes expected to be lower
 QUANTILES: Final = {"p10": 0.1, "p50": 0.5, "p90": 0.9}
@@ -84,7 +84,7 @@ class Forecaster(ABC):
     def setting_names(cls) -> tuple[str, ...]:
         """Return the settings the setup form asks for, in the order it shows them."""
         inputs = (CONF_INPUTS,) if cls.uses_inputs else ()
-        return *inputs, CONF_OUTPUTS, cls.days_setting
+        return *inputs, CONF_OUTPUTS, cls.days_setting, CONF_ADVANCED
 
     @classmethod
     def from_settings(cls, settings: Mapping[str, Any]) -> Self:
