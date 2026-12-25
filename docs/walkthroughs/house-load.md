@@ -11,8 +11,8 @@ It needs three sensors with a few weeks of history:
 
 ## Create the forecast
 
-Choose **Regression**, which can learn from other sensors.
-[Forecasters](../user-guide/forecasters/index.md) compares it with the others.
+Choose **Chronos-3**, which is the most accurate for most sensors.
+HAFO downloads its model of 93 MB the first time, and [Forecasters](../user-guide/forecasters/index.md) has the ones that need no download.
 
 The outdoor temperature is an **input**, as it helps to explain what the house uses.
 
@@ -21,7 +21,7 @@ Type the start of a sensor's name and pick it from the list, type a minus, and p
 One of these sensors is in kW and the other in W, which HAFO takes care of.
 
 ```guide
-add_forecast("regression", inputs=["Outdoor temperature"], outputs=["House load - Air conditioner"])
+add_forecast("chronos_3", inputs=["Outdoor temperature"], outputs=["House load - Air conditioner"])
 check_forecast(
     "House load - Air conditioner",
     inputs=["sensor.outdoor_temperature"],
@@ -32,6 +32,8 @@ check_forecast(
 ## See the result
 
 The forecast is a new sensor.
+The first one can take a few minutes to appear, until the model is downloaded.
+
 Its state is what the forecast says for now, and its `forecast` attribute has every hour of the coming days.
 
 ```guide
@@ -41,5 +43,5 @@ show_forecast("House load - Air conditioner")
 ## Next steps
 
 - [Inputs](../user-guide/configuration.md#inputs): where the temperature of the coming days comes from
-- [Regression](../user-guide/forecasters/regression.md): how it learns from the temperature
+- [Chronos-3](../user-guide/forecasters/chronos-3.md): how it works, and how much history to show it
 - [Likely range](../user-guide/likely-range.md): how far off the forecast may be

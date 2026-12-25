@@ -7,6 +7,14 @@ from homeassistant.util import dt as dt_util
 import pytest
 from pytest_socket import enable_socket
 
+from tools.guides.runner import fetch_downloads
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup() -> None:
+    """Download what the guides need, before the plugin for testing Home Assistant blocks other computers."""
+    fetch_downloads()
+
 
 @pytest.fixture(autouse=True)
 def allow_connections() -> None:
