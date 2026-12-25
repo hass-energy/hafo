@@ -17,6 +17,7 @@ HAFO follows the Unix philosophy: **do one thing and do it well**.
 
 - ✅ **Forecast generation** from multiple forecasting engines
 - ✅ **Helper sensor creation** with forecast attributes
+- ✅ **A likely range** around each forecast, from its 10% to its 90% point
 - ✅ **Integration** with Home Assistant's sensor ecosystem
 
 ### What HAFO Doesn't Do
@@ -136,8 +137,14 @@ attributes:
   forecast:
     - time: '2025-01-15T10:00:00+00:00'
       value: 2.5
+      p10: 1.9 # Lower than this 1 time in 10
+      p50: 2.6
+      p90: 3.4 # Lower than this 9 times in 10
     - time: '2025-01-15T11:00:00+00:00'
       value: 3.1
+      p10: 2.2
+      p50: 3.1
+      p90: 4.5
     # ... more forecast points
 ```
 

@@ -80,7 +80,9 @@ class HafoForecastSensor(CoordinatorEntity[ForecastCoordinator], SensorEntity):
             ATTR_HISTORY_DAYS: self.coordinator.settings[CONF_HISTORY_DAYS],
             ATTR_LAST_UPDATED: result.generated_at.isoformat(),
             ATTR_INTERPOLATION_MODE: INTERPOLATION_MODE_PREVIOUS,
-            ATTR_FORECAST: [{"time": point.time.isoformat(), "value": point.value} for point in result.forecast],
+            ATTR_FORECAST: [
+                {"time": point.time.isoformat(), "value": point.value, **point.quantiles} for point in result.forecast
+            ],
         }
 
     def _device_class(self, unit: str | None) -> SensorDeviceClass | None:

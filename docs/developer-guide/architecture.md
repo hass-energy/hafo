@@ -40,19 +40,22 @@ Nothing a forecast is made from changes in between.
 
 A forecaster turns the past hours of an output into the hours ahead.
 It works on arrays of hourly values and knows nothing of the recorder, so it can be tested on its own.
+It also gives the 10%, 50% and 90% points of what is likely.
+Those of `HistoricalShift` come from `quantiles_from_errors()`, which any forecaster that can also forecast the past can use.
 `create_forecaster()` in `coordinator.py` returns the one a helper is set up with.
 
 ### Sensor (`sensor.py`)
 
 Exposes the forecast data to Home Assistant.
 Provides the forecast as both state (current value) and attributes (full series).
+Each point of the series has its likely range next to its value.
 
 ## Data Flow
 
 1. **Configuration**: User creates a forecast helper via the config flow
 2. **Fetching**: The coordinator reads the outputs' history from the recorder
 3. **Forecasting**: The forecaster turns each output's history into its next hours
-4. **Exposure**: A sensor for each output exposes its forecast
+4. **Exposure**: The sensors of each output expose its forecast
 
 Note: Forecast cycling (repeating patterns to fill longer horizons) is **not** done by HAFO.
 Consumers of the forecast (like HAEO) are responsible for cycling data to meet their specific horizon requirements.

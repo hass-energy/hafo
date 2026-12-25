@@ -65,12 +65,12 @@ The `history_days` parameter determines both:
 
 The sensor provides these attributes:
 
-| Attribute              | Description                                 |
-| ---------------------- | ------------------------------------------- |
-| `output`               | The entity or equation being forecast       |
-| `history_days`         | Number of days the history is shifted by    |
-| `last_forecast_update` | When the forecast was last generated        |
-| `forecast`             | List of forecast points with time and value |
+| Attribute              | Description                                        |
+| ---------------------- | -------------------------------------------------- |
+| `output`               | The entity or equation being forecast              |
+| `history_days`         | Number of days the history is shifted by           |
+| `last_forecast_update` | When the forecast was last generated               |
+| `forecast`             | List of forecast points with time, value and range |
 
 ### Forecast Format
 
@@ -80,13 +80,23 @@ The `forecast` attribute contains a list of points:
 forecast:
   - time: '2025-01-15T10:00:00+00:00'
     value: 2.5
+    p10: 1.9
+    p50: 2.6
+    p90: 3.4
   - time: '2025-01-15T11:00:00+00:00'
     value: 3.1
+    p10: 2.2
+    p50: 3.1
+    p90: 4.5
   - time: '2025-01-15T12:00:00+00:00'
     value: 2.8
+    p10: 2.1
+    p50: 2.8
+    p90: 3.9
 ```
 
 Each value is the average over the hour that starts at its time.
+The [likely range](../likely-range.md) comes from how far off repeating the same number of days was over the last four weeks.
 The `interpolation_mode` attribute is `previous`, which tells HAEO to hold each value until the next point.
 
 ## Limitations

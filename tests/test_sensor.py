@@ -68,6 +68,22 @@ async def test_the_device_class_fits_the_unit(
     assert (attributes.get("unit_of_measurement"), attributes.get("device_class")) == (unit, device_class)
 
 
+async def test_the_likely_range(hass: HomeAssistant) -> None:
+    """Each point has its range next to its value."""
+    await async_setup_forecast(hass, ["sensor.load"], history_days=1)
+    point = _state(hass, "sensor.load_forecast").attributes["forecast"][0]
+    # The load rises by as much every day, which repeating a day misses by
+    assert point["value"] + 0.24 == pytest.approx(point["p50"], abs=0.02)
+    assert point["p10"] <= point["p50"] <= point["p90"]
+
+
+async def test_no_range_yet(hass: HomeAssistant) -> None:
+    """A forecast from too little history to tell has no range."""
+    await async_add_sensor(hass, "sensor.recent", LOAD[-24:], name="Recent")
+    await async_setup_forecast(hass, ["sensor.recent"], history_days=1)
+    assert set(_state(hass, "sensor.recent_forecast").attributes["forecast"][0]) == {"time", "value"}
+
+
 async def test_a_device_class_of_its_own(hass: HomeAssistant) -> None:
     """A template sensor can have a device class that Home Assistant doesn't know."""
     hass.states.async_set("sensor.load", "1.0", {"unit_of_measurement": "kW", "device_class": "magic"})

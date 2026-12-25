@@ -4,9 +4,13 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from custom_components.hafo.calendar import HOURS_PER_DAY, Floats
+from custom_components.hafo.calendar import HOURS_PER_DAY
 
-from .base import Problem
+from .base import Forecast, Problem
+from .quantiles import quantiles_from_errors
+
+# How long to look at how far off repeating was
+ERROR_DAYS = 28
 
 
 @dataclass(frozen=True)
@@ -18,16 +22,17 @@ class HistoricalShift:
     @property
     def history_hours(self) -> int:
         """Return how many past hours are used, with one more for when the clocks change."""
-        return self.days * HOURS_PER_DAY + 1
+        return (ERROR_DAYS + self.days) * HOURS_PER_DAY + 1
 
     @property
     def horizon(self) -> int:
         """Return how many hours are forecast, as shifted history runs out after as long as it is shifted by."""
         return self.days * HOURS_PER_DAY
 
-    def forecast(self, problem: Problem) -> Floats:
-        """Return the output in each hour to forecast, NaN where there is no forecast."""
-        sources = (
-            problem.calendar.days_before(hour, self.days) for hour in range(problem.origin, len(problem.calendar))
-        )
-        return np.array([problem.output[hour] if 0 <= hour < problem.origin else np.nan for hour in sources])
+    def forecast(self, problem: Problem) -> Forecast:
+        """Forecast the hours after the problem's history."""
+        source = problem.calendar.days_before(np.arange(len(problem.calendar)), self.days)
+        usable = (source >= 0) & (source < problem.origin)
+        repeated = np.where(usable, problem.output[np.where(usable, source, 0)], np.nan)
+        past, values = repeated[: problem.origin], repeated[problem.origin :]
+        return Forecast(values, quantiles_from_errors(values, past, problem))
