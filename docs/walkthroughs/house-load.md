@@ -40,5 +40,6 @@ show_forecast("House load - Air conditioner")
 
 ## Next steps
 
-- [Regression](../user-guide/forecasters/regression.md): where the temperature of the coming days comes from
+- [Inputs](../user-guide/configuration.md#inputs): where the temperature of the coming days comes from
+- [Regression](../user-guide/forecasters/regression.md): how it learns from the temperature
 - [Likely range](../user-guide/likely-range.md): how far off the forecast may be
