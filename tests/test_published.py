@@ -123,3 +123,10 @@ async def test_weather_entities_without_a_forecast(hass: HomeAssistant) -> None:
         "weather.my__home.temperature",
     ]
     assert await async_get_forecasts(hass, names, START, 3) == {}
+
+
+async def test_a_weather_entity_without_hourly_forecasts(hass: HomeAssistant) -> None:
+    """The service refuses it, and it counts as if there was none."""
+    await async_add_weather(hass, None)
+    hass.states.async_set("weather.daily", "sunny", {"temperature": 20, "temperature_unit": "°C"})
+    assert await async_get_forecasts(hass, ["weather.daily.temperature"], START, 3) == {}
