@@ -213,6 +213,14 @@ def test_no_range_from_a_few_readings() -> None:
     assert np.isnan(forecast.quantiles).all()
 
 
+def test_similar_days_needs_most_of_a_day() -> None:
+    """Days that are half unknown aren't compared, and without others there is no forecast."""
+    output = np.where(CALENDAR.hour[:HISTORY] < 12, np.nan, NOISY[:HISTORY])
+    forecast = SimilarDays(2).forecast(_problem(CALENDAR, output))
+    assert np.isnan(forecast.values).all()
+    assert np.isnan(forecast.quantiles).all()
+
+
 @pytest.mark.parametrize("forecaster", LEARNING)
 def test_one_huge_reading_barely_changes_a_forecast(forecaster: Forecaster) -> None:
     """A price that once jumped to a hundred times its usual level isn't expected to again."""

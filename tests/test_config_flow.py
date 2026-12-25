@@ -57,6 +57,7 @@ async def test_create(hass: HomeAssistant) -> None:
         ("historical_shift", {"history_days": 1}),
         ("typical_week", {"forecast_days": 2}),
         ("regression", {"forecast_days": 2, "inputs": ["sensor.ac / 2"]}),
+        ("similar_days", {"forecast_days": 2, "inputs": ["sensor.ac / 2"]}),
     ],
 )
 async def test_each_type_has_its_own_settings(hass: HomeAssistant, kind: str, settings: dict[str, Any]) -> None:
