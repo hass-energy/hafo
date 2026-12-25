@@ -12,6 +12,7 @@ import pytest
 
 from custom_components.hafo.calendar import Calendar, Floats, epoch_hour
 from custom_components.hafo.forecasters import QUANTILES, Forecast, Forecaster, Problem
+from custom_components.hafo.forecasters.boosted_trees import BoostedTrees
 from custom_components.hafo.forecasters.chronos import Chronos3
 from custom_components.hafo.forecasters.features import input_row
 from custom_components.hafo.forecasters.historical_shift import HistoricalShift
@@ -157,7 +158,7 @@ def _error(values: Floats, truth: Floats) -> float:
     return float(np.sqrt(np.mean((values - truth) ** 2)))
 
 
-WITH_INPUTS = [pytest.param(Regression(2), id="regression")]
+WITH_INPUTS = [pytest.param(BoostedTrees(2), id="boosted_trees"), pytest.param(Regression(2), id="regression")]
 LEARNING = [pytest.param(TypicalWeek(2), id="typical_week"), *WITH_INPUTS]
 
 
@@ -279,6 +280,16 @@ def test_learns_how_an_input_drives_the_output(forecaster: Forecaster) -> None:
     informed = _forecast(forecaster, load[:HISTORY], WEATHER)
     blind = _forecast(forecaster, load[:HISTORY])
     assert _error(informed, load[HISTORY:]) < 0.6 * _error(blind, load[HISTORY:])
+
+
+@pytest.mark.parametrize("forecaster", WITH_INPUTS)
+def test_an_input_that_was_added_lately(forecaster: Forecaster) -> None:
+    """The hours before it had readings aren't taken for hours in which it was on."""
+    running = np.repeat(np.random.default_rng(1).random(len(CALENDAR) // 24) < 0.3, 24).astype(np.float64)
+    running[HISTORY:] = 1.0
+    lately = np.where(np.arange(len(CALENDAR)) < HISTORY - 30 * 24, np.nan, running)
+    load = 1.0 + 3.0 * running
+    assert _error(_forecast(forecaster, load[:HISTORY], lately), load[HISTORY:]) < 0.2
 
 
 @pytest.mark.parametrize("forecaster", WITH_INPUTS)

@@ -35,6 +35,7 @@ This is the share that was, in 240 past forecasts of 48 hours for sensors of one
 
 | Forecaster                                          | Inside the range |
 | --------------------------------------------------- | ---------------: |
+| [Boosted trees](forecasters/boosted-trees.md)       |              74% |
 | [Chronos-3](forecasters/chronos-3.md)               |              81% |
 | [Regression](forecasters/regression.md)             |              79% |
 | [Typical week](forecasters/typical-week.md)         |              76% |

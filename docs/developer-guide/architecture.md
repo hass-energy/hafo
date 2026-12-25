@@ -52,7 +52,7 @@ Nothing a forecast is made from changes in between.
 A forecaster turns the past hours of an output, and the past and future of its inputs, into the hours ahead.
 It works on arrays of hourly values and knows nothing of the recorder, so it can be tested on its own.
 It also gives the 10%, 50% and 90% points of what is likely.
-Those of `HistoricalShift` and `Regression` come from `quantiles_from_errors()`, which any forecaster that can also forecast the past can use.
+Those of `HistoricalShift`, `Regression` and `BoostedTrees` come from `quantiles_from_errors()`, which any forecaster that can also forecast the past can use.
 Those of `TypicalWeek` are the quantiles of the hours it averages, and `Chronos3` forecasts them itself.
 Each is found by being in the package, and `create_forecaster()` in `coordinator.py` returns the one a helper is set up with.
 

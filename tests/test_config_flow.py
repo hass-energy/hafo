@@ -19,8 +19,8 @@ EQUATION = "sensor.load - sensor.ac"
 @pytest.fixture(autouse=True)
 async def sensors(recorded_hass: HomeAssistant) -> None:
     """Provide sensors with history, and one without."""
-    await async_add_sensor(recorded_hass, "sensor.load", [2.0] * 400, name="Load")
-    await async_add_sensor(recorded_hass, "sensor.ac", [500.0] * 400, name="AC", unit="W")
+    await async_add_sensor(recorded_hass, "sensor.load", [2.0] * 520, name="Load")
+    await async_add_sensor(recorded_hass, "sensor.ac", [500.0] * 520, name="AC", unit="W")
     await async_add_sensor(recorded_hass, "sensor.new", name="New")
 
 
@@ -58,6 +58,7 @@ async def test_create(hass: HomeAssistant) -> None:
         ("historical_shift", {"history_days": 1}),
         ("typical_week", {"forecast_days": 2}),
         ("regression", {"forecast_days": 2, "inputs": ["sensor.ac / 2"]}),
+        ("boosted_trees", {"forecast_days": 2, "inputs": ["sensor.ac / 2"]}),
     ],
 )
 async def test_each_type_has_its_own_settings(hass: HomeAssistant, kind: str, settings: dict[str, Any]) -> None:
