@@ -10,5 +10,5 @@ The screenshots come from a real Home Assistant that follows the same steps, so 
 
 [Install HAFO](../user-guide/installation.md) first.
 
-The first time you open the form after installing HAFO, the boxes for the inputs and outputs are missing.
-Reload the page, and open the form again.
+The first time after that, HAFO asks you to reload the page when you choose it.
+Do that, and start again.

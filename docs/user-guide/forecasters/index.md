@@ -11,7 +11,7 @@ HAFO provides forecasting algorithms that transform historical entity data into 
 | [Boosted trees](boosted-trees.md)       | Asks many small questions about the time and the inputs, each correcting the last | Yes         |
 | [Similar days](similar-days.md)         | Finds the past days most like the coming one, and averages them                   | Yes         |
 | [Typical week](typical-week.md)         | Averages what usually happens at each hour, counting recent and like days most    | No          |
-| [Repeat past days](historical-shift.md) | Copies what happened some days ago                                                | No          |
+| [Repeat past days](historical-shift.md) | Repeats the past days as they were                                                | No          |
 
 ## Choosing a Forecaster
 

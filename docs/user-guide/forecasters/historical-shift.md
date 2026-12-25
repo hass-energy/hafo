@@ -1,6 +1,6 @@
 # Repeat past days
 
-This forecaster, also called historical shift, copies what happened some days ago.
+This forecaster, also called historical shift, repeats the past days as they were.
 
 ## How It Works
 

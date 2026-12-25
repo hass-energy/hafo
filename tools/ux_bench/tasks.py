@@ -1,0 +1,99 @@
+"""What the model is asked to do in the demo home, and how that is checked."""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from custom_components.hafo.const import CONF_ADVANCED, CONF_FORECAST_TYPE
+from custom_components.hafo.forecasters import FORECASTERS
+
+ANY = tuple(FORECASTERS)
+WITH_INPUTS = tuple(name for name, forecaster in FORECASTERS.items() if forecaster.uses_inputs)
+
+type Settings = Mapping[str, Any]
+
+
+@dataclass(frozen=True)
+class Task:
+    """A goal, and the only forecast that there should be afterwards."""
+
+    goal: str
+    settings: Settings
+    """What its settings should be. Of several values in a tuple, any one will do."""
+    existing: Settings | None = None
+    """The settings of a forecast that is there from the start."""
+
+
+TASKS = {
+    "house_load": Task(
+        goal="Forecast how much power your house will use over the next 3 days, without your air conditioner's share."
+        " How hot it is outside makes a difference to it.",
+        settings={
+            CONF_FORECAST_TYPE: WITH_INPUTS,
+            "inputs": ["sensor.outdoor_temperature"],
+            "outputs": ["sensor.house_load - sensor.air_conditioner"],
+            "forecast_days": 3,
+        },
+    ),
+    "solar": Task(
+        goal="Forecast the power of your solar panels for the next 5 days, based on all of your history."
+        " At night the sensor reads slightly below zero, but the forecast should never be negative.",
+        settings={CONF_FORECAST_TYPE: ANY, "outputs": ["sensor.solar_power"], "forecast_days": 5, "lowest": 0},
+    ),
+    "price": Task(
+        goal="Forecast your electricity price for the next 2 days."
+        " The sensor once showed 9.40 by mistake. Your price is never above 1, so nothing above that should count.",
+        settings={CONF_FORECAST_TYPE: ANY, "outputs": ["sensor.electricity_price"], "forecast_days": 2, "highest": 1},
+    ),
+    "repeat": Task(
+        goal="Forecast your grid power by simply assuming that the past 14 days will happen again.",
+        settings={CONF_FORECAST_TYPE: "historical_shift", "outputs": ["sensor.grid_power"], "history_days": 14},
+    ),
+    "change": Task(
+        goal="You already have a forecast of your house load."
+        " Make it look 7 days ahead, and let it take the outdoor temperature into account.",
+        existing={CONF_FORECAST_TYPE: "regression", "outputs": ["sensor.house_load"]},
+        settings={
+            CONF_FORECAST_TYPE: WITH_INPUTS,
+            "inputs": ["sensor.outdoor_temperature"],
+            "outputs": ["sensor.house_load"],
+            "forecast_days": 7,
+        },
+    ),
+    "unlimit": Task(
+        goal="Your forecast of your solar power never goes above 3 kW, because it was set up that way."
+        " You now have more panels, so remove that limit. It should still never be negative.",
+        existing={
+            CONF_FORECAST_TYPE: "similar_days",
+            "outputs": ["sensor.solar_power"],
+            CONF_ADVANCED: {"lowest": 0, "highest": 3},
+        },
+        settings={
+            CONF_FORECAST_TYPE: ANY,
+            "outputs": ["sensor.solar_power"],
+            "lowest": 0,
+            "highest": ("auto", "none"),
+        },
+    ),
+}
+
+
+def find_problems(task: Task, forecasts: Sequence[Settings]) -> list[str]:
+    """Return what is wrong with the forecasts that there are afterwards."""
+    if len(forecasts) != 1:
+        return [f"There should be one forecast, but there are {len(forecasts)}"]
+    found = {**forecasts[0], **forecasts[0].get(CONF_ADVANCED, {})}
+    return [
+        f"{name} should be {wanted!r}, but is {found.get(name)!r}"
+        for name, wanted in task.settings.items()
+        if not _matches(wanted, found.get(name))
+    ]
+
+
+def _matches(wanted: Any, found: Any) -> bool:
+    if isinstance(wanted, tuple):
+        return found in wanted
+    if isinstance(wanted, list) and isinstance(found, list):
+        # Spaces don't matter in an equation
+        return [str(item).replace(" ", "") for item in wanted] == [str(item).replace(" ", "") for item in found]
+    return found == wanted

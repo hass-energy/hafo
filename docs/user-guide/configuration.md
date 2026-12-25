@@ -11,8 +11,9 @@ HAFO creates forecast helpers through the Home Assistant UI.
 5. Choose the outputs and the other settings
 6. Click **Submit**
 
-The first time you open the form after installing HAFO, the box for the outputs can be missing.
-Reload the page, twice if it is still missing, and open the form again.
+The first time after installing HAFO, step 3 asks you to reload the page, so that it has everything the form needs.
+Start again after that.
+If the box for the outputs is missing later on, reload the page as well.
 
 ## Configuration Options
 
@@ -65,8 +66,8 @@ Every forecaster but Repeat past days asks for this.
 
 Only for Repeat past days.
 
-How many days ago to repeat.
-The forecast reaches the same number of days ahead.
+How many of the past days to repeat.
+The forecast is just as many days long.
 
 | History Days | Best For                                         |
 | ------------ | ------------------------------------------------ |

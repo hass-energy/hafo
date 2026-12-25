@@ -100,6 +100,27 @@ The model that Chronos-3 needs is downloaded once, and kept in `.cache/hafo/`.
 The screenshots are not committed.
 Without them, the documentation shows a note in their place.
 
+## Usability benchmark
+
+This finds out how easy the form is for someone who sees it for the first time.
+Haiku, a small Claude model, gets a goal in plain words and has to reach it in a browser, without any documentation.
+A small model stumbles over an unclear label where a large one works out what was meant.
+
+```bash
+uv run python -m tools.ux_bench.run
+uv run python -m tools.ux_bench.run --task solar --repeats 3
+```
+
+This needs the `claude` command, and uses the account it is logged in to.
+It isn't part of the automated tests, as it costs money and no two runs are the same.
+
+`tools/ux_bench/tasks.py` has the goals, and the settings that each should lead to.
+Write a goal the way a user would say it, without the words of the form.
+
+The report says which goals were met, how many actions that took, and where the model wasn't sure.
+It goes in `.ux-bench/`, along with every page the model saw.
+Read the model's doubts even when it got there, as they point at the text to improve.
+
 ## Coverage
 
 Coverage is enforced on changed lines via Codecov.
