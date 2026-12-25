@@ -1,6 +1,7 @@
 """Read an equation of entities, such as ``sensor.load - (sensor.ac + sensor.car)``.
 
-An entity on its own is the simplest equation there is.
+An entity on its own is the simplest equation there is. What a weather entity
+forecasts is written like ``weather.home.temperature``.
 """
 
 from dataclasses import dataclass
@@ -10,7 +11,7 @@ from typing import NoReturn
 
 from homeassistant.core import HomeAssistant
 
-ENTITY = re.compile(r"[a-z][a-z0-9_]*\.[a-z0-9_]+")
+ENTITY = re.compile(r"weather\.[a-z0-9_]+\.[a-z_]+|[a-z][a-z0-9_]*\.[a-z0-9_]+")
 _TOKEN = re.compile(
     rf"\s*(?:(?P<entity>{ENTITY.pattern})|(?P<number>\d+(?:\.\d*)?|\.\d+)|(?P<symbol>[-+*/()]|[^-+*/()\s]+))"
 )

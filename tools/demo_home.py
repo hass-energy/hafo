@@ -10,11 +10,14 @@ from zoneinfo import ZoneInfo
 
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.recorder.statistics import async_import_statistics
+from homeassistant.components.weather import Forecast
 from homeassistant.const import UnitOfPower, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 import numpy as np
 from numpy.typing import NDArray
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
+
+from .weather import async_add_weather
 
 TIME_ZONE = "Australia/Sydney"
 CURRENCY = "AUD"
@@ -22,10 +25,11 @@ NOW = datetime(2026, 3, 18, 9, 10, tzinfo=ZoneInfo(TIME_ZONE))
 """When everything in the home happens. A Wednesday, in a warm autumn."""
 
 HISTORY_DAYS = 120
+WEATHER_DAYS = 5
 
 
 async def async_add_demo_home(hass: HomeAssistant) -> None:
-    """Give Home Assistant the home's sensors, with their history up to the current hour."""
+    """Give Home Assistant the home's sensors, with their history up to the current hour, and its weather forecast."""
     now = NOW.astimezone(ZoneInfo("UTC")).replace(minute=0)
     hours = [now - timedelta(hours=hour) for hour in range(HISTORY_DAYS * 24, 0, -1)]
     power = {"device_class": "power", "state_class": "measurement"}
@@ -59,6 +63,24 @@ async def async_add_demo_home(hass: HomeAssistant) -> None:
         )
         hass.states.async_set(f"sensor.{name}", f"{values[-1]:.2f}", attributes)
     await async_wait_recording_done(hass)
+    ahead = [now + timedelta(hours=hour) for hour in range(WEATHER_DAYS * 24)]
+    await async_add_weather(
+        hass,
+        [
+            Forecast(datetime=hour.isoformat(), condition="sunny", native_temperature=round(float(temperature), 1))
+            for hour, temperature in zip(ahead, _temperature(_local_hours(ahead), 0), strict=True)
+        ],
+    )
+
+
+def _local_hours(times: list[datetime]) -> NDArray[np.float64]:
+    """Return the hour of the day of each time."""
+    return np.array([time.astimezone(ZoneInfo(TIME_ZONE)).hour for time in times], dtype=np.float64)
+
+
+def _temperature(hour: NDArray[np.float64], weather: NDArray[np.float64] | float) -> NDArray[np.float64]:
+    """Return how warm it is at some hours of the day, on days that are warmer than usual by ``weather``."""
+    return 21 + weather + 6 * np.sin((hour - 9) / 24 * 2 * np.pi)
 
 
 def _readings(hours: list[datetime]) -> dict[str, NDArray[np.float64]]:
@@ -69,7 +91,7 @@ def _readings(hours: list[datetime]) -> dict[str, NDArray[np.float64]]:
     """
     random = np.random.default_rng(1)
     local = [hour.astimezone(ZoneInfo(TIME_ZONE)) for hour in hours]
-    hour = np.array([time.hour for time in local], dtype=np.float64)
+    hour = _local_hours(hours)
     weekend = np.array([time.weekday() >= 5 for time in local])  # noqa: PLR2004 (Saturday)
     day = np.array([time.date().toordinal() for time in local])
     day -= day[0]
@@ -83,7 +105,7 @@ def _readings(hours: list[datetime]) -> dict[str, NDArray[np.float64]]:
     def noise(share: float) -> NDArray[np.float64]:
         return np.exp(random.normal(0, share, len(hours)))
 
-    temperature = 21 + weather[day] + 6 * np.sin((hour - 9) / 24 * 2 * np.pi)
+    temperature = _temperature(hour, weather[day])
     cooling = 0.25 * np.maximum(temperature - 23, 0) * noise(0.3)
     household = (0.4 + 1.2 * np.exp(-(((hour - 19) / 2.5) ** 2)) + 0.7 * np.exp(-(((hour - 7) / 1.5) ** 2))) * noise(
         0.2

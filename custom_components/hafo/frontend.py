@@ -4,6 +4,7 @@ Home Assistant shows a selector of type ``X`` with the element
 ``ha-selector-X``, which the bundle registers.
 """
 
+from collections.abc import Iterable
 import hashlib
 from pathlib import Path
 from typing import TypedDict
@@ -18,6 +19,7 @@ from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from .const import DOMAIN
+from .inputs import Input
 
 BUNDLE = Path(__file__).parent / "www" / "hafo-selectors.min.js"
 
@@ -39,8 +41,37 @@ class EquationsSelector(Selector[EquationsSelectorConfig]):
 
     def __call__(self, data: object) -> list[str]:
         """Return the submitted equations, which can still be wrong, without blank or repeated ones."""
-        equations: list[str] = vol.Schema([str])(data)
-        return [equation for equation in dict.fromkeys(item.strip() for item in equations) if equation]
+        return _without_blanks(vol.Schema([str])(data))
+
+
+class InputsSelectorConfig(EquationsSelectorConfig):
+    """What the element offers, with other ``forecast_domains`` for what forecasts an input."""
+
+    forecast_domains: list[str]
+
+
+class InputsSelector(Selector[InputsSelectorConfig]):
+    """Write a list of equations, each with equations for what it is going to be."""
+
+    selector_type = "hafo_inputs"
+
+    CONFIG_SCHEMA = vol.Schema({vol.Required("domains"): [str], vol.Required("forecast_domains"): [str]})
+
+    def __call__(self, data: object) -> list[Input]:
+        """Return the submitted inputs, which can still be wrong, without blank or repeated ones."""
+        submitted: list[Input] = vol.Schema(
+            [{vol.Required("equation"): str, vol.Optional("forecasts", default=list): [str]}]
+        )(data)
+        inputs = {item["equation"].strip(): _without_blanks(item["forecasts"]) for item in reversed(submitted)}
+        return [
+            {"equation": equation, "forecasts": inputs[equation]}
+            for equation in _without_blanks(item["equation"] for item in submitted)
+        ]
+
+
+def _without_blanks(equations: Iterable[str]) -> list[str]:
+    """Return equations without blank or repeated ones."""
+    return [equation for equation in dict.fromkeys(item.strip() for item in equations) if equation]
 
 
 def bundle_url(bundle: Path) -> str:

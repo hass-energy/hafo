@@ -4,7 +4,7 @@ The words on the screen are taken from HAFO's translations, so a walkthrough
 names a setting the same way the code does.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 import json
 import re
@@ -24,6 +24,7 @@ _ENGLISH: dict[str, Any] = json.loads((_INTEGRATION / "translations" / "en.json"
 _STEPS = _ENGLISH["config"]["step"]
 _FORM = _STEPS["settings"]
 _ADVANCED = _FORM["sections"]["advanced"]
+_FORECAST_OF = _ENGLISH["selector"]["inputs"]["options"]["forecast"]
 _LIMIT_CHOICES = _ENGLISH["selector"]["limit"]["choices"]
 
 # How long a slow computer can take to make a forecast
@@ -56,7 +57,7 @@ class Steps:
         self.page.locator("ha-sidebar").wait_for()
 
     def add_forecast(self, forecaster: str, *, outputs: Sequence[str], **settings: Any) -> None:
-        """Create a forecast. Inputs and outputs are equations of the names of entities."""
+        """Create a forecast. Inputs, what forecasts each, and outputs are equations of the names of entities."""
         self._open_helpers()
         self._choose_forecaster(forecaster)
         self._fill_form(outputs=outputs, **settings)
@@ -140,17 +141,18 @@ class Steps:
     def _fill_form(
         self,
         *,
-        inputs: Sequence[str] = (),
+        inputs: Mapping[str, Sequence[str]] | None = None,
         outputs: Sequence[str] = (),
         lowest: Limit | None = None,
         highest: Limit | None = None,
         **days: int,
     ) -> None:
-        for field, equations in (("inputs", inputs), ("outputs", outputs)):
-            for number, equation in enumerate(equations, start=1):
-                self._write_equation(
-                    self._dialog.get_by_role("combobox", name=f"{_FORM['data'][field]} {number}"), equation
-                )
+        for number, (equation, forecasts) in enumerate((inputs or {}).items(), start=1):
+            self._write_equation(f"{_FORM['data']['inputs']} {number}", equation)
+            for position, forecast in enumerate(forecasts, start=1):
+                self._write_equation(f"{_FORECAST_OF.format(name=equation)} {position}", forecast)
+        for number, equation in enumerate(outputs, start=1):
+            self._write_equation(f"{_FORM['data']['outputs']} {number}", equation)
         for name in (CONF_HISTORY_DAYS, CONF_FORECAST_DAYS):
             if name in days:
                 box = self._dialog.get_by_role("spinbutton", name=_FORM["data"][name])
@@ -164,8 +166,9 @@ class Steps:
             if limit is not None:
                 self._choose_limit(_ADVANCED["data"][name], limit)
 
-    def _write_equation(self, box: Locator, equation: str) -> None:
+    def _write_equation(self, label: str, equation: str) -> None:
         """Type the start of each entity's name, and pick it from the list."""
+        box = self._dialog.get_by_role("combobox", name=label)
         written = ""
         for part in re.split(r"( [-+*/] )", equation):
             box.press_sequentially(part)

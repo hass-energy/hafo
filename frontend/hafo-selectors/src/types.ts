@@ -4,9 +4,22 @@ export interface EquationsSelectorConfig {
   domains: string[];
 }
 
+/** The config of the `hafo_inputs` selector. */
+export interface InputsSelectorConfig extends EquationsSelectorConfig {
+  /** Domains of the entities offered to forecast an input with. */
+  forecast_domains: string[];
+}
+
+/** An equation, and the equations that forecast it. */
+export interface Input {
+  equation: string;
+  forecasts: string[];
+}
+
 /** The config each selector type takes. */
 export interface SelectorConfigs {
   hafo_equations: EquationsSelectorConfig;
+  hafo_inputs: InputsSelectorConfig;
 }
 
 export interface EntityStateLike {

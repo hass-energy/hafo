@@ -10,5 +10,10 @@
     "options": {
       "remove": "Remove {name}"
     }
+  },
+  "inputs": {
+    "options": {
+      "forecast": "Forecast of {name} (optional)"
+    }
   }
 }

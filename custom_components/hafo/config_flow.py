@@ -26,6 +26,7 @@ from .const import (
     DEFAULT_HISTORY_DAYS,
     DOMAIN,
     EQUATION_DOMAINS,
+    FORECAST_DOMAINS,
     LIMIT_AUTO,
     LIMIT_NONE,
     LIMIT_NUMBER,
@@ -35,7 +36,7 @@ from .equation import with_names
 from .errors import ForecastError, Reason, async_describe
 from .forecasters import FORECASTERS
 from .forecasters.limits import Limits
-from .frontend import EquationsSelector, async_register_frontend
+from .frontend import EquationsSelector, InputsSelector, async_register_frontend
 
 
 def _days(maximum: int, *, minimum: int = 1) -> vol.All:
@@ -75,8 +76,9 @@ def _schema(settings: Mapping[str, Any]) -> vol.Schema:
     advanced = _advanced(forecaster.advanced_settings)
     shown = {**settings, CONF_ADVANCED: _with_choices(settings.get(CONF_ADVANCED, advanced.schema({})))}
     equations = EquationsSelector({"domains": list(EQUATION_DOMAINS)})
+    inputs = InputsSelector({"domains": list(EQUATION_DOMAINS), "forecast_domains": list(FORECAST_DOMAINS)})
     fields: dict[str, tuple[Callable[..., vol.Marker], Any, Any]] = {
-        CONF_INPUTS: (vol.Optional, [], equations),
+        CONF_INPUTS: (vol.Optional, [], inputs),
         CONF_OUTPUTS: (vol.Required, [], equations),
         CONF_HISTORY_DAYS: (vol.Required, DEFAULT_HISTORY_DAYS, _days(30)),
         CONF_FORECAST_DAYS: (vol.Required, DEFAULT_FORECAST_DAYS, _days(14)),
@@ -125,7 +127,7 @@ async def _async_equations_error(hass: HomeAssistant, settings: Mapping[str, Any
         return CONF_OUTPUTS, ForecastError(Reason.NO_OUTPUTS)
     _, errors = await async_get_problems(hass, settings, dt_util.utcnow())
     for equation, error in errors.items():
-        return CONF_INPUTS if equation in settings.get(CONF_INPUTS, []) else CONF_OUTPUTS, error
+        return CONF_OUTPUTS if equation in settings[CONF_OUTPUTS] else CONF_INPUTS, error
     return CONF_OUTPUTS, None
 
 

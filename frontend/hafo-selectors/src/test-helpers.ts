@@ -23,7 +23,7 @@ export function fakeHass(overrides: Partial<SelectorHass> = {}): SelectorHass {
       "sensor.solar": entity("Solar", "kW", { forecast: [] }),
       "sensor.source": entity("House load", "kW"),
       "light.lamp": entity("Lamp"),
-      "weather.home": entity("Home"),
+      "weather.home": entity("Home", undefined, { temperature: 20 }),
     },
     ...overrides,
   };

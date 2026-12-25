@@ -44,18 +44,28 @@ Only forecasters that learn from inputs ask for this, and it can be left empty.
 
 A forecast needs to know what an input was, and what it is going to be.
 What it was comes from the recorder, so an input needs hourly statistics just like an output.
-What it is going to be comes from one of these:
 
-- **A forecast**: the entity's `forecast` attribute, when that is a list of points with a `time` and a `value`.
-    HAFO's own sensors have one, so one forecast can be an input of another.
+What it is going to be goes in the box below it, **Forecast of** that input.
+This is an equation as well, of entities that have a forecast.
+For the outdoor temperature, that can be the temperature of a weather entity, while the past still comes from your own sensor.
+When there are several, each one fills in the hours that those before it don't cover, such as one sensor for today and another for tomorrow.
+
+These have a forecast that HAFO can read:
+
+- **Weather entities** with an hourly forecast.
+    The list offers each of their values on its own, such as `weather.home.temperature` or `weather.home.cloud_coverage`.
+- **Sensors with a `forecast` attribute** that is a list of points with a `time` and a `value`.
+    HAFO's own sensors have one, so one forecast can explain another.
     The values are joined by straight lines, or each holds until the next when the entity's `interpolation_mode` is `previous`.
-- **Its usual pattern**: the average of its last few days at the same hour.
-    This is used for an input without a forecast, and for the hours after a forecast ends.
 
-An equation is worked out from the forecasts of its entities in the same way as from their history.
-If one of them has no forecast, the whole equation follows its usual pattern.
+The box can be left empty.
+Then each sensor in the input counts with its own `forecast` attribute, if it has one.
+A sensor without one follows its usual pattern, which is the average of its last few days at the same hour.
+In an equation this goes for each sensor on its own, so those that have a forecast still count with it.
 
-HAFO can't read the forecast of a weather entity, or one in another format, such as those of most solar and price integrations.
+An input also follows its usual pattern in the hours after its forecast ends.
+
+HAFO can't read a forecast in another format, such as those of most solar and price integrations.
 
 ### Forecast days
 

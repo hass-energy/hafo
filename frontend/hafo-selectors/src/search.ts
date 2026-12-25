@@ -6,10 +6,54 @@ export interface EntityOption {
   name: string;
 }
 
+const WEATHER = "weather";
+/** What a weather entity can forecast, which is offered when it also has it for now. */
+const WEATHER_VALUES = [
+  "temperature",
+  "apparent_temperature",
+  "dew_point",
+  "humidity",
+  "cloud_coverage",
+  "uv_index",
+  "wind_speed",
+  "wind_gust_speed",
+  "pressure",
+];
+/** What a weather entity can only forecast. */
+const WEATHER_ONLY_FORECAST = ["precipitation", "precipitation_probability"];
+
+/** Return what a value of a weather entity is called. */
+function weatherValueName(hass: SelectorHass, value: string): string {
+  const key = `component.weather.entity_component._.state_attributes.${value}.name`;
+  const name = hass.localize(key);
+  return name === "" || name === key ? value.replaceAll("_", " ") : name.toLowerCase();
+}
+
+/** Return the IDs that stand for an entity in an equation: its own, or one for each value a weather entity forecasts. */
+function idsOf(hass: SelectorHass, entityId: string): string[] {
+  if (domainOf(entityId) !== WEATHER) {
+    return [entityId];
+  }
+  const attributes = hass.states[entityId]?.attributes ?? {};
+  return [...WEATHER_VALUES.filter((value) => value in attributes), ...WEATHER_ONLY_FORECAST].map(
+    (value) => `${entityId}.${value}`
+  );
+}
+
+/** Return whether an ID stands for an entity that there is. */
+export function isKnown(hass: SelectorHass | null, id: string): boolean {
+  const [domain, name, value] = id.split(".");
+  return (domain === WEATHER) === (value !== undefined) && `${domain}.${name}` in (hass?.states ?? {});
+}
+
 /** Describe an entity by its friendly name, or by its ID when it has none. */
 export function describeEntity(hass: SelectorHass | null, entityId: string): EntityOption {
-  const name = hass?.states[entityId]?.attributes["friendly_name"];
-  return { entityId, name: typeof name === "string" && name !== "" ? name : entityId };
+  const [domain, id, value] = entityId.split(".");
+  const name = hass?.states[`${domain}.${id}`]?.attributes["friendly_name"];
+  if (hass === null || typeof name !== "string" || name === "") {
+    return { entityId, name: entityId };
+  }
+  return { entityId, name: value === undefined ? name : `${name} ${weatherValueName(hass, value)}` };
 }
 
 function domainOf(entityId: string): string {
@@ -18,9 +62,13 @@ function domainOf(entityId: string): string {
 
 /** Return every entity of some domains, sorted by name. */
 export function offeredEntities(hass: SelectorHass | null, domains: string[]): EntityOption[] {
-  const collator = new Intl.Collator(hass?.language);
-  return Object.keys(hass?.states ?? {})
+  if (hass === null) {
+    return [];
+  }
+  const collator = new Intl.Collator(hass.language);
+  return Object.keys(hass.states)
     .filter((entityId) => domains.includes(domainOf(entityId)))
+    .flatMap((entityId) => idsOf(hass, entityId))
     .map((entityId) => describeEntity(hass, entityId))
     .sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.entityId, b.entityId));
 }

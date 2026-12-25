@@ -57,9 +57,9 @@ async def test_create(hass: HomeAssistant) -> None:
     [
         ("historical_shift", {"history_days": 1}),
         ("typical_week", {"forecast_days": 2}),
-        ("regression", {"forecast_days": 2, "inputs": ["sensor.ac / 2"]}),
-        ("similar_days", {"forecast_days": 2, "inputs": ["sensor.ac / 2"]}),
-        ("boosted_trees", {"forecast_days": 2, "inputs": ["sensor.ac / 2"]}),
+        ("regression", {"forecast_days": 2, "inputs": [{"equation": "sensor.ac / 2", "forecasts": []}]}),
+        ("similar_days", {"forecast_days": 2, "inputs": [{"equation": "sensor.ac / 2", "forecasts": []}]}),
+        ("boosted_trees", {"forecast_days": 2, "inputs": [{"equation": "sensor.ac / 2", "forecasts": []}]}),
     ],
 )
 async def test_each_type_has_its_own_settings(hass: HomeAssistant, kind: str, settings: dict[str, Any]) -> None:
@@ -132,7 +132,12 @@ async def test_a_forecast_stays_within_its_limits(hass: HomeAssistant) -> None:
 @pytest.mark.parametrize(
     ("settings", "field", "problem"),
     [
-        ({"inputs": ["sensor.new"]}, "inputs", "The recorder has no hourly statistics for sensor.new."),
+        ({"inputs": [{"equation": "sensor.new"}]}, "inputs", "The recorder has no hourly statistics for sensor.new."),
+        (
+            {"inputs": [{"equation": "sensor.ac", "forecasts": ["weather.home.temperature"]}]},
+            "inputs",
+            "weather.home.temperature has no hourly forecast that HAFO can read.",
+        ),
         (
             {"outputs": ["sensor.recent"]},
             "outputs",

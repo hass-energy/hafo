@@ -55,6 +55,7 @@ def test_the_usual_order_applies(equation: str, expected: float) -> None:
         ("House load", Fault.UNEXPECTED, "House"),
         ("sensor.a ^ 2", Fault.UNEXPECTED, "^"),
         ("sensor.a * 1.2.3", Fault.UNEXPECTED, ".3"),
+        ("sensor.a.b", Fault.UNEXPECTED, ".b"),
         ("1 + 2", Fault.NO_ENTITY, ""),
         ("(" * 5000 + "sensor.a", Fault.TOO_DEEP, ""),
         ("-" * 5000 + "sensor.a", Fault.TOO_DEEP, ""),
@@ -75,3 +76,8 @@ def test_a_long_equation_is_fine() -> None:
 def test_the_entities_of_an_equation() -> None:
     """Each is listed once."""
     assert entities_in("(sensor.b + sensor.a) / sensor.b") == ("sensor.b", "sensor.a")
+
+
+def test_what_a_weather_entity_forecasts() -> None:
+    """The value is a part of the name."""
+    assert entities_in("weather.home.dew_point - sensor.a*2") == ("weather.home.dew_point", "sensor.a")

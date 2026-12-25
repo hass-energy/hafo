@@ -1,61 +1,127 @@
 """Forecasts that entities publish, as future values of inputs."""
 
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
+from itertools import pairwise
+from operator import itemgetter
+from typing import Any
 
-from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
+from homeassistant.components.weather import SERVICE_GET_FORECASTS
+from homeassistant.components.weather.const import DOMAIN as WEATHER_DOMAIN
+from homeassistant.const import ATTR_ENTITY_ID, ATTR_UNIT_OF_MEASUREMENT, PERCENTAGE
 from homeassistant.core import HomeAssistant, State
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 import numpy as np
 
 from .calendar import SECONDS_PER_HOUR, Floats
 from .const import ATTR_FORECAST, ATTR_INTERPOLATION_MODE, INTERPOLATION_MODE_PREVIOUS
-from .equation import entities_in
-from .errors import ForecastError
-from .history import Series, evaluate
+from .history import Series
 
 # How often a forecast is read within each hour
 READS_PER_HOUR = 12
 
+# The attribute that a weather entity's unit for a value is in, where it isn't named after it
+_WEATHER_UNITS = {"apparent_temperature": "temperature", "dew_point": "temperature", "wind_gust_speed": "wind_speed"}
+_WEATHER_SHARES = ("humidity", "cloud_coverage", "precipitation_probability")
+# What a weather entity forecasts for an hour as a whole, and not for the moment it starts
+_WEATHER_OF_AN_HOUR = ("precipitation", "precipitation_probability")
 
-def published_forecast(hass: HomeAssistant, equation: str, start: int, length: int) -> Floats:
-    """Return an equation's average in each of ``length`` hours from the epoch hour ``start``.
+type Points = list[tuple[float, float]]
+"""Times and values in order, to be joined by straight lines. A step has two values at one time."""
 
-    It is worked out from the forecast attributes of the equation's entities,
-    and is NaN where one of them has no forecast.
+
+async def async_get_forecasts(
+    hass: HomeAssistant, entity_ids: Iterable[str], start: int, length: int
+) -> dict[str, Series]:
+    """Return the forecast of each entity that has one, over ``length`` hours from the epoch hour ``start``.
+
+    Each hour is the average over it, and is NaN where the forecast doesn't
+    cover all of it. A value that a weather entity forecasts goes by a name
+    like ``weather.home.temperature``.
     """
-    states = {entity_id: hass.states.get(entity_id) for entity_id in entities_in(equation)}
-    forecasts = {entity_id: _read(state, start, length) for entity_id, state in states.items() if state is not None}
-    try:
-        return evaluate(equation, forecasts).values
-    except ForecastError:
-        return np.full(length, np.nan)
+    weather: dict[str, list[Any]] = {}
+    found: dict[str, Series] = {}
+    for entity_id in entity_ids:
+        domain, name, *value = entity_id.split(".")
+        if not value:
+            state = hass.states.get(entity_id)
+            points, unit = _published(state), state and state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+        else:
+            source = f"{domain}.{name}"
+            if source not in weather:
+                weather[source] = await _async_get_weather(hass, source)
+            points, unit = _weather_points(weather[source], value[0]), _weather_unit(hass.states.get(source), value[0])
+        if points:
+            found[entity_id] = Series(_hourly(points, start, length), unit)
+    return found
 
 
-def _read(state: State, start: int, length: int) -> Series:
-    """Return the hourly averages of an entity's list of times and values.
-
-    Values are joined by straight lines, or hold until the next one when the
-    entity says so. The last one then holds for as long as the one before it.
-    """
-    attribute = state.attributes.get(ATTR_FORECAST)
-    points = sorted(
-        (time.timestamp(), float(value))
-        for point in (attribute if isinstance(attribute, list) else [])
-        if isinstance(point, dict)
-        and (time := _as_time(point.get("time"))) is not None
-        and isinstance(value := point.get("value"), int | float)
-    )
-    if not points:
-        return Series(np.full(length, np.nan))
-    times, values = np.array(points).T
+def _hourly(points: Points, start: int, length: int) -> Floats:
+    """Return the average over each hour."""
+    times, values = np.array(points, dtype=np.float64).T
     reads = (start + (np.arange(length * READS_PER_HOUR) + 0.5) / READS_PER_HOUR) * SECONDS_PER_HOUR
+    return np.interp(reads, times, values, left=np.nan, right=np.nan).reshape(length, READS_PER_HOUR).mean(axis=1)
+
+
+def _published(state: State | None) -> Points:
+    """Return the points of an entity's list of times and values, which hold until the next one if it says so."""
+    if state is None:
+        return []
+    points = _read(state.attributes.get(ATTR_FORECAST), "time", lambda point: point.get("value"))
     if state.attributes.get(ATTR_INTERPOLATION_MODE) == INTERPOLATION_MODE_PREVIOUS:
-        end = times[-1] + (times[-1] - times[-2] if len(times) > 1 else SECONDS_PER_HOUR)
-        known = (reads >= times[0]) & (reads < end)
-        read = np.where(known, values[np.searchsorted(times, reads, side="right") - 1], np.nan)
-    else:
-        read = np.interp(reads, times, values, left=np.nan, right=np.nan)
-    return Series(read.reshape(length, READS_PER_HOUR).mean(axis=1), state.attributes.get(ATTR_UNIT_OF_MEASUREMENT))
+        return _held(points)
+    return points
+
+
+async def _async_get_weather(hass: HomeAssistant, entity_id: str) -> list[Any]:
+    """Return what a weather entity forecasts for each hour, which is nothing when it can't."""
+    try:
+        response: Any = await hass.services.async_call(
+            WEATHER_DOMAIN,
+            SERVICE_GET_FORECASTS,
+            {ATTR_ENTITY_ID: entity_id, "type": "hourly"},
+            blocking=True,
+            return_response=True,
+        )
+    except HomeAssistantError:
+        return []
+    return response.get(entity_id, {}).get("forecast", [])
+
+
+def _weather_points(hours: list[Any], value: str) -> Points:
+    points = _read(hours, "datetime", lambda hour: hour.get(value))
+    return _held(points) if value in _WEATHER_OF_AN_HOUR else points
+
+
+def _weather_unit(state: State | None, value: str) -> str | None:
+    if value in _WEATHER_SHARES:
+        return PERCENTAGE
+    return state and state.attributes.get(f"{_WEATHER_UNITS.get(value, value)}_unit")
+
+
+def _read(items: object, time_key: str, value_of: Callable[[Mapping[str, Any]], object]) -> Points:
+    """Return the points in a list of dictionaries, without those that have no time or number."""
+    points = [
+        (time.timestamp(), float(value))
+        for item in (items if isinstance(items, list) else [])
+        if isinstance(item, dict)
+        and (time := _as_time(item.get(time_key))) is not None
+        and isinstance(value := value_of(item), int | float)
+    ]
+    # Two values at one time are a step, so they stay in the order they are given
+    return sorted(points, key=itemgetter(0))
+
+
+def _held(points: Points) -> Points:
+    """Return points that hold each value until the next, and the last for as long as the one before it."""
+    if not points:
+        return []
+    times = [time for time, _ in points]
+    times.append(times[-1] + (times[-1] - times[-2] if len(times) > 1 else SECONDS_PER_HOUR))
+    return [
+        (time, value) for (begin, end), (_, value) in zip(pairwise(times), points, strict=True) for time in (begin, end)
+    ]
 
 
 def _as_time(value: object) -> datetime | None:

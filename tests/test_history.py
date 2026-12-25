@@ -22,7 +22,6 @@ HISTORY = {
     "sensor.indoor": Series(LOAD * 10, "°C"),
     "sensor.outdoor": Series(LOAD * 18 + 32, "°F"),
     "sensor.count": Series(LOAD),
-    "sensor.new": Series(np.full(4, np.nan), "kW"),
 }
 
 
@@ -55,8 +54,8 @@ def test_equations(equation: str, expected: Floats, unit: str | None) -> None:
         ("sensor.load - sensor.outdoor", "incompatible_units"),
         ("sensor.load / sensor.outdoor", "incompatible_units"),
         ("sensor.load * sensor.outdoor", "incompatible_units"),
-        ("sensor.load - sensor.new", "no_history"),
         ("sensor.load - sensor.gone", "no_history"),
+        ("sensor.load -", "equation_unfinished"),
     ],
 )
 def test_equations_without_a_result(equation: str, reason: str) -> None:
@@ -67,22 +66,18 @@ def test_equations_without_a_result(equation: str, reason: str) -> None:
 
 
 async def test_reading_the_recorder(recorded_hass: HomeAssistant) -> None:
-    """Hours line up, a missing one is unknown, and one bad equation doesn't spoil the others."""
+    """Hours line up, a missing one is unknown, and an entity that has none at all is left out."""
     await async_add_sensor(recorded_hass, "sensor.load", [9, 1, np.nan, 3], name="Load")
     await async_add_sensor(recorded_hass, "sensor.ac", [1, 1, 1], name="AC", unit="W")
     # A sensor that is now shown in another unit than it was recorded in
     recorded_hass.states.async_set("sensor.ac", "1", {"unit_of_measurement": "kW"})
 
     start = epoch_hour(dt_util.utcnow()) - 3
-    found = await async_get_history(recorded_hass, ["sensor.load + sensor.ac", "sensor.ac", "sensor.load -"], start, 3)
+    found = await async_get_history(recorded_hass, {"sensor.load", "sensor.ac", "sensor.gone"}, start, 3)
 
-    total, ac, broken = found.values()
-    assert isinstance(total, Series)
-    np.testing.assert_allclose(total.values, [1.001, np.nan, 3.001])
-    assert isinstance(ac, Series)
-    assert (ac.values.tolist(), ac.unit) == (pytest.approx([0.001] * 3), "kW")
-    assert isinstance(broken, ForecastError)
-    assert broken.translation_key == "equation_unfinished"
+    assert set(found) == {"sensor.load", "sensor.ac"}
+    np.testing.assert_allclose(found["sensor.load"].values, [1, np.nan, 3])
+    assert (found["sensor.ac"].values.tolist(), found["sensor.ac"].unit) == (pytest.approx([0.001] * 3), "kW")
 
 
 async def test_readings_a_sensor_was_stuck_on_are_unknown(
@@ -95,9 +90,8 @@ async def test_readings_a_sensor_was_stuck_on_are_unknown(
     readings[50:98] = 1.5
     await async_add_sensor(recorded_hass, "sensor.load", readings, name="Load")
     start = epoch_hour(dt_util.utcnow()) - len(readings)
-    found = (await async_get_history(recorded_hass, ["sensor.load"], start, len(readings)))["sensor.load"]
-    assert isinstance(found, Series)
-    assert np.flatnonzero(np.isnan(found.values)).tolist() == list(range(50, 98))
+    found = await async_get_history(recorded_hass, {"sensor.load"}, start, len(readings))
+    assert np.flatnonzero(np.isnan(found["sensor.load"].values)).tolist() == list(range(50, 98))
 
 
 async def test_an_energy_meter_has_no_average(recorded_hass: HomeAssistant) -> None:
@@ -117,6 +111,4 @@ async def test_an_energy_meter_has_no_average(recorded_hass: HomeAssistant) -> N
         [{"start": dt_util.as_utc(hour_time(start)), "state": 5.0, "sum": 5.0}],
     )
     await async_wait_recording_done(recorded_hass)
-    found = (await async_get_history(recorded_hass, ["sensor.meter"], start, 1))["sensor.meter"]
-    assert isinstance(found, ForecastError)
-    assert found.translation_key == "no_history"
+    assert await async_get_history(recorded_hass, {"sensor.meter"}, start, 1) == {}
