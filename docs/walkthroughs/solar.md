@@ -7,7 +7,9 @@ It needs one sensor with a few weeks of history: the power that the panels produ
 
 ## Create the forecast
 
-Choose **Similar days**, which averages the past days that were most like the coming one.
+Choose **Chronos-3**, which is the most accurate for most sensors.
+HAFO downloads its model of 93 MB the first time, so the first forecast can take a few minutes to appear.
+
 The **output** is the solar power.
 
 At night an inverter can draw a little power, so its sensor goes slightly below 0.
@@ -15,7 +17,7 @@ To keep that out of the forecast, open **Advanced** and choose **Number** for th
 It starts at 0, which is what is needed here.
 
 ```guide
-add_forecast("similar_days", outputs=["Solar power"], lowest=0)
+add_forecast("chronos_3", outputs=["Solar power"], lowest=0)
 check_forecast("Solar power", outputs=["sensor.solar_power"], lowest=0, highest="auto")
 ```
 
@@ -34,4 +36,4 @@ check_forecast("Solar power", forecast_days=5, lowest=0, highest=6)
 ## Next steps
 
 - [Advanced settings](../user-guide/configuration.md#advanced): what Automatic, None and a number do
-- [Similar days](../user-guide/forecasters/similar-days.md): how it chooses the days
+- [Chronos-3](../user-guide/forecasters/chronos-3.md): how it works, and how much history to show it

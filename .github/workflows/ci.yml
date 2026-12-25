@@ -276,6 +276,13 @@ jobs:
       - name: Install the browser
         run: uv run playwright install --with-deps firefox
 
+      - name: Keep what the forecasters download
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/hafo
+          key: hafo-${{ hashFiles('custom_components/hafo/forecasters/*.py') }}
+          restore-keys: hafo-
+
       - name: Run the walkthroughs
         run: uv run pytest -m guide
 

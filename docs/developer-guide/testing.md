@@ -86,7 +86,7 @@ The steps are in the page's Markdown, in blocks that the documentation shows as 
 
 ````markdown
 ```guide
-add_forecast("similar_days", outputs=["Solar power"], lowest=0)
+add_forecast("chronos_3", outputs=["Solar power"], lowest=0)
 check_forecast("Solar power", lowest=0)
 ```
 ````
@@ -95,6 +95,8 @@ check_forecast("Solar power", lowest=0)
 Follow a change with `check_forecast`, as a screenshot doesn't fail when it shows the wrong thing.
 
 Home Assistant runs in the made-up home of `tools/demo_home.py`, whose clock stands still.
+The model that Chronos-3 needs is downloaded once, and kept in `.cache/hafo/`.
+
 The screenshots are not committed.
 Without them, the documentation shows a note in their place.
 
