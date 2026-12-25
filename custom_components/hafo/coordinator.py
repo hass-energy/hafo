@@ -20,7 +20,7 @@ from .downloads import async_ensure_download, download_folder
 from .errors import ForecastError, Reason
 from .forecasters import FORECASTERS, QUANTILES, Forecaster, Problem
 from .forecasters.features import input_row
-from .history import Series, async_get_history
+from .history import Limits, Series, async_get_history
 from .published import published_forecast
 
 _LOGGER = logging.getLogger(__name__)
@@ -66,7 +66,8 @@ async def async_get_problems(
     forecaster = create_forecaster(hass, settings)
     hours, current = forecaster.history_hours, epoch_hour(now)
     outputs, inputs = settings[CONF_OUTPUTS], settings.get(CONF_INPUTS, [])
-    history = await async_get_history(hass, [*outputs, *inputs], current - hours, hours)
+    limits = dict.fromkeys(outputs, Limits.from_settings(settings))
+    history = await async_get_history(hass, [*outputs, *inputs], current - hours, hours, limits)
     calendar = Calendar.build(current - hours, hours + forecaster.horizon)
     errors = {equation: found for equation, found in history.items() if isinstance(found, ForecastError)}
     rows = [

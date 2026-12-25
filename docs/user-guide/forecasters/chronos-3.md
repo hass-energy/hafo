@@ -14,7 +14,9 @@ Nothing is trained on your computer.
 The model forecasts how likely each outcome is, not only the average.
 That is where the [likely range](../likely-range.md) comes from.
 
-Extreme spikes, such as a price that jumps to a hundred times its usual level for an hour, are cut down first.
+Extreme spikes, such as a price that jumps to a hundred times its usual level for an hour, are cut down first, as they could be faults.
+If you set the highest real value in the [advanced settings](../configuration.md#advanced), the model is shown every reading up to it in full, and the ones above it are left out.
+The lowest works the same way.
 
 Its inputs work the same way as those of [Regression](regression.md), and are optional too.
 
@@ -67,12 +69,19 @@ Expect it to take a few seconds on a small one such as a Raspberry Pi.
 
 ## Settings
 
-| Setting         | Description                                     | Default |
-| --------------- | ----------------------------------------------- | ------- |
-| Inputs          | What helps to explain the outputs               | None    |
-| Outputs         | What to forecast                                | -       |
-| Forecast days   | How many days ahead to forecast                 | 3       |
-| Days of history | How many past days the model is shown, 7 to 341 | 56      |
+| Setting       | Description                       | Default |
+| ------------- | --------------------------------- | ------- |
+| Inputs        | What helps to explain the outputs | None    |
+| Outputs       | What to forecast                  | -       |
+| Forecast days | How many days ahead to forecast   | 3       |
+
+These are in the **Advanced** section:
+
+| Setting            | Description                                     | Default |
+| ------------------ | ----------------------------------------------- | ------- |
+| Days of history    | How many past days the model is shown, 7 to 341 | 56      |
+| Lowest real value  | Readings below this are left out                | None    |
+| Highest real value | Readings above this are left out                | None    |
 
 An output needs three days of hourly statistics within the days of history.
 

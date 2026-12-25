@@ -24,18 +24,31 @@
         "title": "Create Forecast Helper",
         "description": "If there are no boxes for the inputs or outputs, reload this page, twice if needed, and start again.",
         "data": {
-          "context_days": "Days of history",
           "forecast_days": "Forecast days",
           "history_days": "History days",
           "inputs": "Inputs",
           "outputs": "Outputs"
         },
         "data_description": {
-          "context_days": "How many past days the model is shown. It can only learn a pattern that it has seen about four times, so 56 days is enough for one that repeats every two weeks. Twice the days take about twice as long.",
           "forecast_days": "How many days ahead to forecast.",
           "history_days": "How many days ago to repeat. The forecast reaches the same number of days ahead.",
           "inputs": "What helps to explain the outputs, such as the outdoor temperature. Entities and equations work the same as for the outputs. One with a forecast attribute counts with its forecast, and others with what they usually do at each hour.",
           "outputs": "What to forecast. Type part of a name to find an entity, or write an equation of several with + - * / and parentheses, such as the house's load minus the air conditioner."
+        },
+        "sections": {
+          "advanced": {
+            "data": {
+              "context_days": "Days of history",
+              "highest": "Highest real value",
+              "lowest": "Lowest real value"
+            },
+            "data_description": {
+              "context_days": "How many past days the model is shown. It can only learn a pattern that it has seen about four times, so 56 days is enough for one that repeats every two weeks. Twice the days take about twice as long.",
+              "highest": "Readings above this are faults, and are left out. In the unit of the outputs. Leave it empty if you don't know.",
+              "lowest": "Readings below this are faults, and are left out. In the unit of the outputs. Leave it empty if you don't know."
+            },
+            "name": "Advanced"
+          }
         }
       }
     },
@@ -47,18 +60,31 @@
       "init": {
         "title": "Configure Forecast Helper",
         "data": {
-          "context_days": "Days of history",
           "forecast_days": "Forecast days",
           "history_days": "History days",
           "inputs": "Inputs",
           "outputs": "Outputs"
         },
         "data_description": {
-          "context_days": "How many past days the model is shown. It can only learn a pattern that it has seen about four times, so 56 days is enough for one that repeats every two weeks. Twice the days take about twice as long.",
           "forecast_days": "How many days ahead to forecast.",
           "history_days": "How many days ago to repeat. The forecast reaches the same number of days ahead.",
           "inputs": "What helps to explain the outputs, such as the outdoor temperature. Entities and equations work the same as for the outputs. One with a forecast attribute counts with its forecast, and others with what they usually do at each hour.",
           "outputs": "What to forecast. Type part of a name to find an entity, or write an equation of several with + - * / and parentheses, such as the house's load minus the air conditioner."
+        },
+        "sections": {
+          "advanced": {
+            "data": {
+              "context_days": "Days of history",
+              "highest": "Highest real value",
+              "lowest": "Lowest real value"
+            },
+            "data_description": {
+              "context_days": "How many past days the model is shown. It can only learn a pattern that it has seen about four times, so 56 days is enough for one that repeats every two weeks. Twice the days take about twice as long.",
+              "highest": "Readings above this are faults, and are left out. In the unit of the outputs. Leave it empty if you don't know.",
+              "lowest": "Readings below this are faults, and are left out. In the unit of the outputs. Leave it empty if you don't know."
+            },
+            "name": "Advanced"
+          }
         }
       }
     },
@@ -74,6 +100,9 @@
     "incompatible_units": { "message": "The equation combines {first} with {second}, which don't go together." },
     "no_history": { "message": "The recorder has no hourly statistics for {entity}." },
     "no_outputs": { "message": "Add at least one output." },
+    "outside_limits": {
+      "message": "Every reading of {entity} is outside the lowest and highest real values, which are in the advanced settings."
+    },
     "too_little_history": {
       "message": "{entity} has {known} days of hourly statistics in the last {recent} days, and this needs {needed}."
     }

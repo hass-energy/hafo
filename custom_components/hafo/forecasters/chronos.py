@@ -8,7 +8,7 @@ from typing import Any, Self
 import numpy as np
 
 from custom_components.hafo.calendar import HOURS_PER_DAY
-from custom_components.hafo.const import CONF_CONTEXT_DAYS
+from custom_components.hafo.const import CONF_ADVANCED, CONF_CONTEXT_DAYS, CONF_HIGHEST, CONF_LOWEST
 
 from .base import QUANTILES, Download, Forecast, Forecaster, Problem
 from .network import LEVELS, MAX_HORIZON, Weights, forecast_quantiles
@@ -39,7 +39,7 @@ class Chronos3(Forecaster):
 
     forecast_type = "chronos_3"
     uses_inputs = True
-    more_settings = (CONF_CONTEXT_DAYS,)
+    advanced_settings = (CONF_CONTEXT_DAYS,)
     # A forecast stays in the range the output was in over this long
     lookback_days = 365
     min_days = 3
@@ -47,11 +47,21 @@ class Chronos3(Forecaster):
 
     context_days: int
     path: Path
+    # What the output can really be, which doesn't have to be guessed where it is known
+    lowest: float | None = None
+    highest: float | None = None
 
     @classmethod
     def from_settings(cls, settings: Mapping[str, Any], downloads: Path) -> Self:
         """Return the forecaster with a forecast's settings, and the folder its download is in."""
-        return cls(settings[cls.days_setting], settings[CONF_CONTEXT_DAYS], downloads / MODEL.name)
+        advanced = settings[CONF_ADVANCED]
+        return cls(
+            settings[cls.days_setting],
+            advanced[CONF_CONTEXT_DAYS],
+            downloads / MODEL.name,
+            advanced.get(CONF_LOWEST),
+            advanced.get(CONF_HIGHEST),
+        )
 
     @property
     def recent_days(self) -> int:
@@ -60,7 +70,8 @@ class Chronos3(Forecaster):
 
     def forecast(self, problem: Problem) -> Forecast:
         """Forecast the hours after the problem's history, within the range the output has been seen in."""
-        problem = replace(problem, output=without_spikes(problem.output, SPIKE_REACH))
+        output = without_spikes(problem.output, SPIKE_REACH, lowest=self.lowest, highest=self.highest)
+        problem = replace(problem, output=output)
         steps = min(STEPS_PER_HOUR, MAX_HORIZON // self.horizon)
         output = np.concatenate([problem.output, np.full(self.horizon, np.nan)])
         series = np.repeat(np.vstack([output, problem.inputs]), steps, axis=1)

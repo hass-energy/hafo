@@ -11,7 +11,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from custom_components.hafo.calendar import HOURS_PER_DAY, Calendar, Floats
-from custom_components.hafo.const import CONF_FORECAST_DAYS, CONF_INPUTS, CONF_OUTPUTS
+from custom_components.hafo.const import CONF_ADVANCED, CONF_FORECAST_DAYS, CONF_INPUTS, CONF_OUTPUTS
 
 # The low end, middle and high end of the likely range, by the share of outcomes expected to be lower
 QUANTILES: Final = {"p10": 0.1, "p50": 0.5, "p90": 0.9}
@@ -75,7 +75,7 @@ class Forecaster(ABC):
     Attributes:
         forecast_type: Its name in the settings, and in the translations of the setup form.
         days_setting: The setting that ``days`` is.
-        more_settings: The settings that only this forecaster has.
+        advanced_settings: The advanced settings that only this forecaster has.
         uses_inputs: Whether it learns from inputs.
         lookback_days: How many past days are used.
         min_days: How many days of readings an output needs.
@@ -86,7 +86,7 @@ class Forecaster(ABC):
 
     forecast_type: ClassVar[str]
     days_setting: ClassVar[str] = CONF_FORECAST_DAYS
-    more_settings: ClassVar[tuple[str, ...]] = ()
+    advanced_settings: ClassVar[tuple[str, ...]] = ()
     uses_inputs: ClassVar[bool] = False
     lookback_days: ClassVar[int]
     min_days: ClassVar[int] = 0
@@ -98,7 +98,7 @@ class Forecaster(ABC):
     def setting_names(cls) -> tuple[str, ...]:
         """Return the settings the setup form asks for, in the order it shows them."""
         inputs = (CONF_INPUTS,) if cls.uses_inputs else ()
-        return *inputs, CONF_OUTPUTS, cls.days_setting, *cls.more_settings
+        return *inputs, CONF_OUTPUTS, cls.days_setting, CONF_ADVANCED
 
     @classmethod
     def from_settings(cls, settings: Mapping[str, Any], downloads: Path) -> Self:  # noqa: ARG003
