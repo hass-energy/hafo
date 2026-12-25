@@ -1,6 +1,7 @@
 """Forecasts that entities publish, as future values of inputs."""
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import datetime
 from itertools import pairwise
 from operator import itemgetter
@@ -8,7 +9,7 @@ from typing import Any
 
 from homeassistant.components.weather import SERVICE_GET_FORECASTS
 from homeassistant.components.weather.const import DOMAIN as WEATHER_DOMAIN
-from homeassistant.const import ATTR_ENTITY_ID, ATTR_UNIT_OF_MEASUREMENT, PERCENTAGE
+from homeassistant.const import ATTR_ENTITY_ID, ATTR_UNIT_OF_MEASUREMENT, PERCENTAGE, UnitOfPower
 from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
@@ -30,6 +31,65 @@ _WEATHER_OF_AN_HOUR = ("precipitation", "precipitation_probability")
 type Points = list[tuple[float, float]]
 """Times and values in order, to be joined by straight lines. A step has two values at one time."""
 
+_TIME = "time"
+
+
+@dataclass(frozen=True)
+class Format:
+    """How an integration publishes a forecast: a list of times and values in one or more attributes."""
+
+    attributes: tuple[str, ...]
+    value: str | None
+    """The key of an item's value, or None when it is named after the entity."""
+    time: str = _TIME
+    unit: str | None = None
+    """The unit of the values, or None when it is that of the entity."""
+    held: bool = True
+    """Whether each value holds until the next, instead of being joined to it by a straight line."""
+    delay: int = 0
+    """How many seconds after its time a value is for."""
+    feed_in_negated: bool = False
+    """Whether prices for feeding in have the opposite sign of the entity's state."""
+    zero_after: int | None = None
+    """How many seconds each value is for, when periods of 0 are left out."""
+
+
+# HAEO reads these formats as well
+FORMATS = (
+    # HAFO and HAEO
+    Format((ATTR_FORECAST,), "value", held=False),
+    # AEMO NEM Data
+    Format((ATTR_FORECAST,), "price", "start_time"),
+    # Amber Electric
+    Format(("forecasts",), "per_kwh", "start_time"),
+    # Amber2MQTT
+    Format(("Forecasts",), "advanced_price_predicted", "start_time", feed_in_negated=True),
+    # Flow Power
+    Format(("forecast_dict",), "price"),
+    # Nord Pool
+    Format(("raw_today", "raw_tomorrow"), "value", "start"),
+    # Open-Meteo Solar Forecast. It gives the power at a moment, under a time 15 minutes before that.
+    Format(("watts",), "watts", unit=UnitOfPower.WATT, held=False, delay=15 * 60),
+    # Volcast, which also has values under the name that Solcast uses
+    Format(("detailedForecast",), "power_w", "period_start", UnitOfPower.WATT, zero_after=5 * 60),
+    # Solcast
+    Format(("detailedForecast",), "pv_estimate", "period_start", UnitOfPower.KILO_WATT),
+    # EMHASS
+    *(
+        Format((attribute,), None, "date")
+        for attribute in (
+            "forecasts",
+            "deferrables_schedule",
+            "predicted_temperatures",
+            "battery_scheduled_power",
+            "battery_scheduled_soc",
+            "unit_load_cost_forecasts",
+            "unit_prod_price_forecasts",
+            "scheduled_forecast",
+        )
+    ),
+)
+
 
 async def async_get_forecasts(
     hass: HomeAssistant, entity_ids: Iterable[str], start: int, length: int
@@ -45,8 +105,7 @@ async def async_get_forecasts(
     for entity_id in entity_ids:
         domain, name, *value = entity_id.split(".")
         if not value:
-            state = hass.states.get(entity_id)
-            points, unit = _published(state), state and state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+            points, unit = _published(hass.states.get(entity_id))
         else:
             source = f"{domain}.{name}"
             if source not in weather:
@@ -64,14 +123,35 @@ def _hourly(points: Points, start: int, length: int) -> Floats:
     return np.interp(reads, times, values, left=np.nan, right=np.nan).reshape(length, READS_PER_HOUR).mean(axis=1)
 
 
-def _published(state: State | None) -> Points:
-    """Return the points of an entity's list of times and values, which hold until the next one if it says so."""
+def _published(state: State | None) -> tuple[Points, str | None]:
+    """Return the points and the unit of an entity's forecast, in the first of the ``FORMATS`` that it is in."""
     if state is None:
-        return []
-    points = _read(state.attributes.get(ATTR_FORECAST), "time", lambda point: point.get("value"))
-    if state.attributes.get(ATTR_INTERPOLATION_MODE) == INTERPOLATION_MODE_PREVIOUS:
-        return _held(points)
-    return points
+        return [], None
+    for form in FORMATS:
+        value_key = form.value or state.object_id
+        items = [item for name in form.attributes for item in _listed(state.attributes.get(name), value_key)]
+        if points := _read(items, form.time, value_key):
+            sign = -1 if form.feed_in_negated and state.attributes.get("channel_type") == "feedin" else 1
+            points = [(time + form.delay, sign * value) for time, value in points]
+            if form.zero_after is not None:
+                points = _with_zeros(points, form.zero_after)
+            held = form.held or state.attributes.get(ATTR_INTERPOLATION_MODE) == INTERPOLATION_MODE_PREVIOUS
+            return _held(points) if held else points, form.unit or state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+    return [], None
+
+
+def _with_zeros(points: Points, period: int) -> Points:
+    """Return points with a 0 after each that isn't followed by another within its period."""
+    following = [time for time, _ in points[1:]] + [np.inf]
+    gaps = [(time + period, 0.0) for (time, _), end in zip(points, following, strict=True) if end > time + period]
+    return sorted(points + gaps, key=itemgetter(0))
+
+
+def _listed(items: object, value_key: str) -> list[Any]:
+    """Return the items of an attribute, where some have the values by their times instead of a list."""
+    if isinstance(items, dict):
+        return [{_TIME: time, value_key: value} for time, value in items.items()]
+    return items if isinstance(items, list) else []
 
 
 async def _async_get_weather(hass: HomeAssistant, entity_id: str) -> list[Any]:
@@ -90,7 +170,7 @@ async def _async_get_weather(hass: HomeAssistant, entity_id: str) -> list[Any]:
 
 
 def _weather_points(hours: list[Any], value: str) -> Points:
-    points = _read(hours, "datetime", lambda hour: hour.get(value))
+    points = _read(hours, "datetime", value)
     return _held(points) if value in _WEATHER_OF_AN_HOUR else points
 
 
@@ -100,17 +180,24 @@ def _weather_unit(state: State | None, value: str) -> str | None:
     return state and state.attributes.get(f"{_WEATHER_UNITS.get(value, value)}_unit")
 
 
-def _read(items: object, time_key: str, value_of: Callable[[Mapping[str, Any]], object]) -> Points:
+def _read(items: list[Any], time_key: str, value_key: str) -> Points:
     """Return the points in a list of dictionaries, without those that have no time or number."""
     points = [
-        (time.timestamp(), float(value))
-        for item in (items if isinstance(items, list) else [])
+        (time.timestamp(), value)
+        for item in items
         if isinstance(item, dict)
         and (time := _as_time(item.get(time_key))) is not None
-        and isinstance(value := value_of(item), int | float)
+        and (value := _as_number(item.get(value_key))) is not None
     ]
     # Two values at one time are a step, so they stay in the order they are given
     return sorted(points, key=itemgetter(0))
+
+
+def _as_number(value: object) -> float | None:
+    try:
+        return float(value) if isinstance(value, int | float | str) else None
+    except ValueError:
+        return None
 
 
 def _held(points: Points) -> Points:

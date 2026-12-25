@@ -54,9 +54,29 @@ These have a forecast that HAFO can read:
 
 - **Weather entities** with an hourly forecast.
     The list offers each of their values on its own, such as `weather.home.temperature` or `weather.home.cloud_coverage`.
+
 - **Sensors with a `forecast` attribute** that is a list of points with a `time` and a `value`.
     HAFO's own sensors have one, so one forecast can explain another.
     The values are joined by straight lines, or each holds until the next when the entity's `interpolation_mode` is `previous`.
+
+- **Sensors of these integrations**:
+
+    | Integration               | What it forecasts                      |
+    | ------------------------- | -------------------------------------- |
+    | AEMO NEM Data             | Electricity price                      |
+    | Amber Electric            | Electricity price                      |
+    | Amber2MQTT                | Electricity price                      |
+    | EMHASS                    | Whatever the sensor is about           |
+    | Flow Power                | Electricity price                      |
+    | HAEO                      | Whatever the sensor is about           |
+    | Nord Pool                 | Electricity price                      |
+    | Open-Meteo Solar Forecast | Solar power, from the sensors of a day |
+    | Solcast                   | Solar power, from the sensors of a day |
+    | Volcast                   | Solar power                            |
+
+Solar integrations have a sensor for each day.
+Add today's, then tomorrow's and so on, to cover all of the days to forecast.
+These sensors are of energy, and their forecast is of power, so they go in the box below an input that is a power.
 
 The box can be left empty.
 Then each sensor in the input counts with its own `forecast` attribute, if it has one.
@@ -64,8 +84,6 @@ A sensor without one follows its usual pattern, which is the average of its last
 In an equation this goes for each sensor on its own, so those that have a forecast still count with it.
 
 An input also follows its usual pattern in the hours after its forecast ends.
-
-HAFO can't read a forecast in another format, such as those of most solar and price integrations.
 
 ### Forecast days
 

@@ -80,6 +80,8 @@ def _with_own_forecasts(
         known = history[entity_id]
         future = np.full(len(calendar) - len(known.values), np.nan)
         if entity_id in forecasts:
-            future = in_unit(forecasts[entity_id], known.unit)
+            # The power that a sensor of energy publishes isn't a forecast of itself
+            with suppress(ForecastError):
+                future = in_unit(forecasts[entity_id], known.unit)
         rows[entity_id] = Series(input_row(known.values, future, calendar), known.unit)
     return evaluate(equation, rows).values

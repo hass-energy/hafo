@@ -33,7 +33,8 @@ Their source is in `frontend/hafo-selectors/`, and is built into `custom_compone
 
 ### Published forecasts (`published.py`)
 
-Reads the forecasts of weather entities, and those in the `forecast` attribute of other entities.
+Reads the forecasts of weather entities, and those in the attributes of other entities.
+Each format such an attribute can have is an entry in `FORMATS`, so reading another takes one more.
 
 ### Inputs (`inputs.py`)
 

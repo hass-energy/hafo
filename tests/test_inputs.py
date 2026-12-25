@@ -18,6 +18,7 @@ HISTORY = {
     # The same at every hour, so that is the usual pattern as well
     "sensor.flat": Series(np.full(PAST, 5.0), "kW"),
     "sensor.rising": Series(np.arange(PAST, dtype=np.float64), "kW"),
+    "sensor.energy": Series(np.full(PAST, 3.0), "kWh"),
 }
 
 
@@ -34,6 +35,7 @@ def published(hass: HomeAssistant) -> None:
     publish("sensor.today", 0, 7, "kW")
     publish("sensor.tomorrow", 1, 8000, "W")
     publish("sensor.outdoor", 0, 20, "°C")
+    publish("sensor.energy", 0, 9, "kW")
 
 
 async def _row(hass: HomeAssistant, equation: str, *forecasts: str) -> tuple[Floats | None, dict[str, str | None]]:
@@ -49,6 +51,7 @@ async def _row(hass: HomeAssistant, equation: str, *forecasts: str) -> tuple[Flo
         pytest.param("sensor.flat", [], [5, 5, 5, 5], id="usual-pattern"),
         pytest.param("sensor.rising + 0", [], [1, 1], id="its-own"),
         pytest.param("sensor.flat - sensor.rising", [], [4, 4], id="one-of-its-entities-has-none"),
+        pytest.param("sensor.energy", [], [3, 3, 3, 3], id="its-own-is-of-something-else"),
         pytest.param("sensor.flat", ["sensor.today"], [7, 7, 5, 5], id="another"),
         pytest.param("sensor.flat", ["sensor.today", "sensor.tomorrow"], [7, 7, 8, 5], id="fills-in"),
         pytest.param("sensor.rising", ["sensor.tomorrow - 1000"], [None, 7, 7], id="instead-of-its-own"),
