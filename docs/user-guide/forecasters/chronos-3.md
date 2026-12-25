@@ -17,19 +17,28 @@ That is where the [likely range](../likely-range.md) comes from.
 Extreme spikes, such as a price that jumps to a hundred times its usual level for an hour, are cut down first.
 The [advanced settings](../configuration.md#advanced) change that.
 
-Its inputs work the same way as those of [Regression](regression.md), and are optional too.
+## Inputs
+
+An input helps when its future is known better than the output's, such as the outdoor temperature.
+One with a forecast counts with that, and any other with what it usually is at each hour, which often says little.
+[Configuration](../configuration.md#inputs) has which forecasts HAFO can read.
+
+The inputs are optional.
+Without them the forecast follows from the output's own history.
 
 ## How good is it
 
-These are errors with four weeks of history compared to repeating last week, from 120 past forecasts of 48 hours for each sensor in one home.
+The baseline is to repeat last week, which is what [Repeat past days](historical-shift.md) does.
+This is how much lower the error was than that, in 120 past forecasts of 48 hours for each sensor in one home.
+The model was shown four weeks of history.
 The outdoor temperature had a simulated forecast here, so yours will differ.
 
-| Sensor                     | Regression | Chronos-3 | Inputs                           |
-| -------------------------- | ---------: | --------: | -------------------------------- |
-| House load                 |  30% lower | 35% lower | Outdoor temperature              |
-| House load, without inputs |  23% lower | 29% lower | None                             |
-| Solar power                |  32% lower | 41% lower | Outdoor temperature and humidity |
-| Grid import                |  24% lower | 26% lower | Outdoor temperature              |
+| Sensor                     |     Error | Inputs                           |
+| -------------------------- | --------: | -------------------------------- |
+| House load                 | 35% lower | Outdoor temperature              |
+| House load, without inputs | 29% lower | None                             |
+| Solar power                | 41% lower | Outdoor temperature and humidity |
+| Grid import                | 26% lower | Outdoor temperature              |
 
 ## How much history to show it
 
