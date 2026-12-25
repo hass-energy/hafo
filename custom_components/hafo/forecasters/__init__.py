@@ -9,9 +9,9 @@ from importlib import import_module
 from pkgutil import iter_modules
 from typing import Final
 
-from .base import QUANTILES, Forecast, Forecaster, Problem
+from .base import QUANTILES, Download, Forecast, Forecaster, Problem
 
-__all__ = ["FORECASTERS", "QUANTILES", "Forecast", "Forecaster", "Problem"]
+__all__ = ["FORECASTERS", "QUANTILES", "Download", "Forecast", "Forecaster", "Problem"]
 
 
 def _discover() -> Iterator[type[Forecaster]]:

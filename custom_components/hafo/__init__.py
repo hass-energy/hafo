@@ -1,5 +1,6 @@
 """The Home Assistant Forecaster integration."""
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
@@ -12,9 +13,12 @@ from .const import (
     CONF_LOWEST,
     CONF_OUTPUTS,
     DEFAULT_HISTORY_DAYS,
+    DOMAIN,
     LIMIT_AUTO,
 )
 from .coordinator import ForecastCoordinator, HafoConfigEntry
+from .downloads import async_remove_download
+from .forecasters import FORECASTERS, Download
 from .frontend import async_register_frontend
 
 PLATFORMS: list[Platform] = [Platform.SENSOR]
@@ -65,3 +69,17 @@ async def async_migrate_entry(hass: HomeAssistant, entry: HafoConfigEntry) -> bo
             version=2,
         )
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: HafoConfigEntry) -> None:
+    """Remove what the forecast had downloaded, unless another one needs it."""
+    download = _download_of(entry)
+    others = hass.config_entries.async_entries(DOMAIN)
+    if download is not None and download not in {_download_of(other) for other in others}:
+        await async_remove_download(hass, download)
+
+
+def _download_of(entry: ConfigEntry) -> Download | None:
+    """Return the file that a forecast needs, if any."""
+    forecaster = FORECASTERS.get(entry.data[CONF_FORECAST_TYPE])
+    return forecaster.download if forecaster else None

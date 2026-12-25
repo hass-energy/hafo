@@ -1,6 +1,6 @@
 """Config flow for Home Assistant Forecaster integration."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 from typing import Any
 
@@ -13,6 +13,7 @@ import voluptuous as vol
 
 from .const import (
     CONF_ADVANCED,
+    CONF_CONTEXT_DAYS,
     CONF_FORECAST_DAYS,
     CONF_FORECAST_TYPE,
     CONF_HIGHEST,
@@ -20,6 +21,7 @@ from .const import (
     CONF_INPUTS,
     CONF_LOWEST,
     CONF_OUTPUTS,
+    DEFAULT_CONTEXT_DAYS,
     DEFAULT_FORECAST_DAYS,
     DEFAULT_HISTORY_DAYS,
     DOMAIN,
@@ -36,20 +38,25 @@ from .forecasters.limits import Limits
 from .frontend import EquationsSelector, async_register_frontend
 
 
-def _days(maximum: int) -> vol.All:
+def _days(maximum: int, *, minimum: int = 1) -> vol.All:
     """Return a field for a whole number of days."""
     return vol.All(
         selector.NumberSelector(
             selector.NumberSelectorConfig(
-                min=1, max=maximum, step=1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="days"
+                min=minimum, max=maximum, step=1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="days"
             )
         ),
         vol.Coerce(int),
     )
 
 
-def _advanced() -> section:
-    """Return the fields that most forecasts can do without, which start out hidden."""
+def _advanced(names: Iterable[str]) -> section:
+    """Return the fields that most forecasts can do without, which start out hidden, with a forecaster's own first."""
+    own: dict[str, tuple[Any, Any]] = {
+        # As much as Chronos-3 can be shown is 341 days, at four steps an hour
+        CONF_CONTEXT_DAYS: (DEFAULT_CONTEXT_DAYS, _days(341, minimum=7)),
+    }
+    fields = {vol.Required(name, default=own[name][0]): own[name][1] for name in names}
     # Selectors inside of a choice have to be written out, as it can't validate with their objects.
     # Without a label, the first two would show their value beneath the choices.
     choices: dict[str, selector.ChooseSelectorChoiceConfig] = {
@@ -59,12 +66,13 @@ def _advanced() -> section:
     }
     limit = selector.ChooseSelector(selector.ChooseSelectorConfig(choices=choices, translation_key="limit"))
     limits = {vol.Required(name, default=LIMIT_AUTO): limit for name in (CONF_LOWEST, CONF_HIGHEST)}
-    return section(vol.Schema(limits), {"collapsed": True})
+    return section(vol.Schema({**fields, **limits}), {"collapsed": True})
 
 
 def _schema(settings: Mapping[str, Any]) -> vol.Schema:
     """Return the fields of a type of forecast, filled in with its current settings."""
-    advanced = _advanced()
+    forecaster = FORECASTERS[settings[CONF_FORECAST_TYPE]]
+    advanced = _advanced(forecaster.advanced_settings)
     shown = {**settings, CONF_ADVANCED: _with_choices(settings.get(CONF_ADVANCED, advanced.schema({})))}
     equations = EquationsSelector({"domains": list(EQUATION_DOMAINS)})
     fields: dict[str, tuple[Callable[..., vol.Marker], Any, Any]] = {
@@ -75,7 +83,7 @@ def _schema(settings: Mapping[str, Any]) -> vol.Schema:
         CONF_ADVANCED: (vol.Required, {}, advanced),
     }
     schema: dict[vol.Marker, Any] = {}
-    for name in FORECASTERS[settings[CONF_FORECAST_TYPE]].setting_names():
+    for name in forecaster.setting_names():
         marker, default, field = fields[name]
         schema[marker(name, default=shown.get(name, default))] = field
     return vol.Schema(schema)

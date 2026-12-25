@@ -16,6 +16,7 @@ import numpy as np
 
 from .calendar import HOURS_PER_DAY, Calendar, epoch_hour, hour_time
 from .const import CONF_FORECAST_TYPE, CONF_INPUTS, CONF_OUTPUTS, DOMAIN
+from .downloads import async_ensure_download, download_folder
 from .errors import ForecastError, Reason
 from .forecasters import FORECASTERS, QUANTILES, Forecaster, Problem
 from .forecasters.features import input_row
@@ -49,20 +50,20 @@ class ForecastResult:
     generated_at: datetime
 
 
-def create_forecaster(settings: Mapping[str, Any]) -> Forecaster:
+def create_forecaster(hass: HomeAssistant, settings: Mapping[str, Any]) -> Forecaster:
     """Return the forecaster a forecast's settings ask for."""
     forecast_type = settings[CONF_FORECAST_TYPE]
     if forecast_type not in FORECASTERS:
         msg = f"Unknown forecast type: {forecast_type}"
         raise ValueError(msg)
-    return FORECASTERS[forecast_type].from_settings(settings)
+    return FORECASTERS[forecast_type].from_settings(settings, download_folder(hass))
 
 
 async def async_get_problems(
     hass: HomeAssistant, settings: Mapping[str, Any], now: datetime
 ) -> tuple[dict[str, tuple[Problem, str | None]], dict[str, ForecastError]]:
     """Return the forecast to make of each output with its unit, and why the other outputs and inputs can't be used."""
-    forecaster = create_forecaster(settings)
+    forecaster = create_forecaster(hass, settings)
     hours, current = forecaster.history_hours, epoch_hour(now)
     outputs, inputs = settings[CONF_OUTPUTS], settings.get(CONF_INPUTS, [])
     history = await async_get_history(hass, [*outputs, *inputs], current - hours, hours)
@@ -73,16 +74,19 @@ async def async_get_problems(
         for equation in inputs
         if isinstance(found := history[equation], Series)
     ]
+    recent = forecaster.recent_days
     problems: dict[str, tuple[Problem, str | None]] = {}
     for output in outputs:
         if not isinstance(found := history[output], Series):
             continue
         problem = Problem(calendar, found.values, np.array(rows).reshape(len(rows), len(calendar)))
-        if len(problem.known) < forecaster.min_days * HOURS_PER_DAY:
+        known = np.count_nonzero(problem.known >= problem.origin - recent * HOURS_PER_DAY)
+        if known < forecaster.min_days * HOURS_PER_DAY:
             errors[output] = ForecastError(
                 Reason.TOO_LITTLE_HISTORY,
                 entity=output,
-                known=str(len(problem.known) // HOURS_PER_DAY),
+                known=str(known // HOURS_PER_DAY),
+                recent=str(recent),
                 needed=str(forecaster.min_days),
             )
         else:
@@ -100,7 +104,7 @@ class ForecastCoordinator(DataUpdateCoordinator[dict[str, ForecastResult]]):
         super().__init__(hass, _LOGGER, config_entry=entry, name=f"{DOMAIN}_{entry.title}")
         self.settings: Mapping[str, Any] = {**entry.data, **entry.options}
         self.outputs: list[str] = self.settings[CONF_OUTPUTS]
-        self._forecaster = create_forecaster(self.settings)
+        self._forecaster = create_forecaster(hass, self.settings)
 
     async def async_start(self) -> None:
         """Make the first forecast, then a new one each hour until the entry unloads."""
@@ -117,6 +121,11 @@ class ForecastCoordinator(DataUpdateCoordinator[dict[str, ForecastResult]]):
 
     async def _async_update_data(self) -> dict[str, ForecastResult]:
         """Forecast each output from its history."""
+        if self._forecaster.download is not None:
+            try:
+                await async_ensure_download(self.hass, self._forecaster.download)
+            except ForecastError as error:
+                raise _update_failed(error) from error
         now = dt_util.now()
         problems, errors = await async_get_problems(self.hass, self.settings, now)
         results: dict[str, ForecastResult] = {}
@@ -140,11 +149,16 @@ class ForecastCoordinator(DataUpdateCoordinator[dict[str, ForecastResult]]):
                 errors[output] = ForecastError(Reason.NO_HISTORY, entity=output)
         if not results:
             error = errors[self.outputs[0]]
-            raise UpdateFailed(
-                translation_domain=DOMAIN,
-                translation_key=error.translation_key,
-                translation_placeholders=error.translation_placeholders,
-            ) from error
+            raise _update_failed(error) from error
         for equation, error in errors.items():
             _LOGGER.warning("%s leaves out %s: %s", self.name, equation, error)
         return results
+
+
+def _update_failed(error: ForecastError) -> UpdateFailed:
+    """Return a failure to update for the same reason as an error."""
+    return UpdateFailed(
+        translation_domain=DOMAIN,
+        translation_key=error.translation_key,
+        translation_placeholders=error.translation_placeholders,
+    )

@@ -6,11 +6,13 @@
         "title": "Create Forecast Helper",
         "description": "How to forecast.",
         "menu_option_descriptions": {
+          "chronos_3": "Uses what a model from Amazon learned from many other series. Downloads 93 MB once.",
           "historical_shift": "Copies what happened some days ago.",
           "regression": "Learns the effect of the time and of each input, and adds them up.",
           "typical_week": "Averages what usually happens at each hour, counting recent and like days most."
         },
         "menu_options": {
+          "chronos_3": "Chronos-3",
           "historical_shift": "Repeat past days",
           "regression": "Regression",
           "typical_week": "Typical week"
@@ -34,8 +36,9 @@
         "sections": {
           "advanced": {
             "description": "The lowest and highest value limit what the outputs can be. A lowest value of 0, for example, keeps the forecast from being negative. Automatic only cuts down rare spikes in the history, and None changes nothing.",
-            "data": { "highest": "Highest value", "lowest": "Lowest value" },
+            "data": { "context_days": "Days of history", "highest": "Highest value", "lowest": "Lowest value" },
             "data_description": {
+              "context_days": "How many past days the model is shown. It can only learn a pattern that it has seen about four times, so 56 days is enough for one that repeats every two weeks. Twice the days take about twice as long.",
               "highest": "Neither the history nor the forecast goes above this, in the unit of the outputs.",
               "lowest": "Neither the history nor the forecast goes below this, in the unit of the outputs."
             },
@@ -66,8 +69,9 @@
         "sections": {
           "advanced": {
             "description": "The lowest and highest value limit what the outputs can be. A lowest value of 0, for example, keeps the forecast from being negative. Automatic only cuts down rare spikes in the history, and None changes nothing.",
-            "data": { "highest": "Highest value", "lowest": "Lowest value" },
+            "data": { "context_days": "Days of history", "highest": "Highest value", "lowest": "Lowest value" },
             "data_description": {
+              "context_days": "How many past days the model is shown. It can only learn a pattern that it has seen about four times, so 56 days is enough for one that repeats every two weeks. Twice the days take about twice as long.",
               "highest": "Neither the history nor the forecast goes above this, in the unit of the outputs.",
               "lowest": "Neither the history nor the forecast goes below this, in the unit of the outputs."
             },
@@ -79,6 +83,8 @@
     "error": { "equation": "{problem}" }
   },
   "exceptions": {
+    "download_failed": { "message": "A file that this forecast needs could not be downloaded from {host}: {error}." },
+    "downloading": { "message": "A file that this forecast needs is still being downloaded from {host}." },
     "equation_no_entity": { "message": "The equation needs at least one entity." },
     "equation_too_deep": { "message": "The equation has too many parentheses inside one another." },
     "equation_unexpected": { "message": "“{text}” is out of place in the equation." },
@@ -87,7 +93,9 @@
     "limits_crossed": { "message": "The lowest value has to be below the highest." },
     "no_history": { "message": "The recorder has no hourly statistics for {entity}." },
     "no_outputs": { "message": "Add at least one output." },
-    "too_little_history": { "message": "{entity} has {known} days of hourly statistics, and this needs {needed}." }
+    "too_little_history": {
+      "message": "{entity} has {known} days of hourly statistics in the last {recent} days, and this needs {needed}."
+    }
   },
   "selector": {
     "entities": {

@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from homeassistant.util import dt as dt_util
@@ -11,11 +12,15 @@ import pytest
 
 from custom_components.hafo.calendar import Calendar, Floats, epoch_hour
 from custom_components.hafo.forecasters import QUANTILES, Forecast, Forecaster, Problem
+from custom_components.hafo.forecasters.chronos import Chronos3
 from custom_components.hafo.forecasters.features import input_row
 from custom_components.hafo.forecasters.historical_shift import HistoricalShift
 from custom_components.hafo.forecasters.limits import Limits
+from custom_components.hafo.forecasters.network import LEVELS, Weights, forecast_quantiles
 from custom_components.hafo.forecasters.regression import Regression
 from custom_components.hafo.forecasters.typical_week import TypicalWeek
+
+from .tiny_network import write_tiny_network
 
 SYDNEY = ZoneInfo("Australia/Sydney")
 
@@ -340,6 +345,117 @@ def test_an_input_without_a_forecast_is_replaced_by_its_pattern() -> None:
     assert np.isnan(row[:48]).all()
     # The average of the three days that end two days earlier
     np.testing.assert_allclose(row[48:].reshape(-1, 24)[:, 0], [0.0, 0.5, 1.0, 2.0, 3.0, 4.0])
+
+
+@pytest.fixture(scope="module")
+def tiny_model(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Provide the weights of a Chronos-3 network that is tiny, and makes no sense of anything."""
+    path = tmp_path_factory.mktemp("model") / "tiny.safetensors"
+    write_tiny_network(path)
+    return path
+
+
+def _series(past: int, future: int, inputs: int) -> tuple[Floats, Floats]:
+    """Return an output and its inputs, with a stretch of each missing."""
+    time = np.arange(past + future)
+    rows = np.vstack([5 + 2 * np.sin(time / 4), *(20 + number + np.cos(time / 5) for number in range(inputs))])
+    rows[0, 3:30] = np.nan
+    rows[1:, :25] = np.nan
+    rows[0, past:] = np.nan
+    return rows[:, :past], rows[:, past:]
+
+
+@pytest.mark.parametrize(
+    ("known", "expected"),
+    [
+        pytest.param(
+            _series(70, 20, 1),
+            [[-25.79194, -1045.59326], [5.28767, -5.47118], [70.61817, 6.78319]],
+            id="gaps-and-an-input",
+        ),
+        pytest.param(
+            _series(40, 40, 0), [[-17.77885, 0.34732], [5.85942, 7.09098], [23.10712, 93.78989]], id="long-and-alone"
+        ),
+    ],
+)
+def test_chronos_answers_like_the_original(
+    tiny_model: Path, known: tuple[Floats, Floats], expected: list[list[float]]
+) -> None:
+    """The answers are those of Amazon's chronos-forecasting 3.0.0 with the same weights."""
+    rows = forecast_quantiles(Weights(tiny_model), *known)
+    assert rows.shape == (len(LEVELS), known[1].shape[1])
+    np.testing.assert_allclose(rows[[0, len(LEVELS) // 2, -1]][:, [0, -1]], expected, rtol=1e-4)
+    assert (np.diff(rows, axis=0) >= 0).all()
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        pytest.param(LOAD, id="load"),
+        pytest.param(np.maximum(LOAD - 1, 0), id="rests-at-zero"),
+        pytest.param(np.full(len(LOAD), 2.0), id="constant"),
+        pytest.param(np.where(np.arange(len(LOAD)) < HISTORY - 80, np.nan, LOAD), id="short"),
+    ],
+)
+@pytest.mark.parametrize("days", [2, 14])
+def test_chronos_stays_within_what_was_seen(tiny_model: Path, output: Floats, days: int) -> None:
+    """Every hour has a value, however little sense the network makes."""
+    chronos = Chronos3(days, 56, tiny_model)
+    past = output[:HISTORY]
+    calendar = Calendar.build(START, HISTORY + chronos.horizon)
+    forecast = chronos.forecast(_problem(calendar, past, np.resize(WEATHER, len(calendar))))
+    values = np.vstack([forecast.quantiles, forecast.values])
+    assert values.shape == (len(QUANTILES) + 1, days * 24)
+    assert (np.diff(forecast.quantiles, axis=0) >= 0).all()
+    assert values.min() >= np.nanmin(past) - 1e-9
+    assert values.max() <= np.nanmax(past) + 1e-9
+
+
+def test_chronos_is_shown_the_days_it_is_set_to(tiny_model: Path) -> None:
+    """What happened before them makes no difference, and what happened in them does."""
+    earlier = np.where(np.arange(HISTORY) < HISTORY - 40 * 24, 1.5, LOAD[:HISTORY])
+    short, long = (
+        [_forecast(Chronos3(2, days, tiny_model), output) for output in (LOAD[:HISTORY], earlier)] for days in (28, 56)
+    )
+    np.testing.assert_array_equal(short[0], short[1])
+    assert _error(long[0], long[1]) > 0
+
+
+def test_chronos_after_a_spike(tiny_model: Path) -> None:
+    """A reading of a hundred times the usual is cut down, but a rare event isn't."""
+    chronos = Chronos3(2, 56, tiny_model)
+    plain, event, spike, larger = (LOAD[:HISTORY].copy() for _ in range(4))
+    event[-500:-494], spike[-500], larger[-500] = 8.0, 250.0, 500.0
+    np.testing.assert_allclose(_forecast(chronos, spike), _forecast(chronos, larger), rtol=1e-6)
+    np.testing.assert_array_equal(Limits().clip_readings(event, Chronos3.spike_reach), event)
+    np.testing.assert_array_equal(Limits().clip_readings(plain, Chronos3.spike_reach), plain)
+
+
+@pytest.mark.parametrize(("highest", "shown"), [("auto", False), (100.0, False), (1000.0, True), ("none", True)])
+def test_chronos_with_a_limit(tiny_model: Path, highest: str | float, *, shown: bool) -> None:
+    """How large a spike is only matters up to where it is cut down."""
+    settings = {
+        "forecast_days": 2,
+        "advanced": {"context_days": 56, "lowest": "auto", "highest": highest},
+    }
+    downloaded = Chronos3.from_settings(settings, tiny_model.parent)
+    chronos = Chronos3(downloaded.days, downloaded.context_days, tiny_model, limits=downloaded.limits)
+    spike, larger = LOAD[:HISTORY].copy(), LOAD[:HISTORY].copy()
+    spike[-500], larger[-500] = 250.0, 500.0
+    assert (_error(_forecast(chronos, spike), _forecast(chronos, larger)) > 0.01) == shown
+
+
+def test_chronos_without_the_latest_readings(tiny_model: Path) -> None:
+    """A sensor that went silent ten days ago still has a forecast, from the readings before that."""
+    output = np.where(np.arange(HISTORY) < HISTORY - 10 * 24, LOAD[:HISTORY], np.nan)
+    assert np.isfinite(_forecast(Chronos3(2, 56, tiny_model), output, WEATHER)).all()
+
+
+def test_chronos_looks_at_the_future_of_inputs(tiny_model: Path) -> None:
+    """A warmer forecast makes a difference."""
+    warmer = np.where(np.arange(len(WEATHER)) < HISTORY, WEATHER, WEATHER + 5)
+    chronos = Chronos3(2, 56, tiny_model)
+    assert not np.allclose(_forecast(chronos, LOAD[:HISTORY], warmer), _forecast(chronos, LOAD[:HISTORY], WEATHER))
 
 
 def test_no_readings_have_no_spikes() -> None:

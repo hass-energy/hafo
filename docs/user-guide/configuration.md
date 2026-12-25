@@ -79,7 +79,7 @@ The forecast reaches the same number of days ahead.
 ### Advanced
 
 These are hidden until you open the **Advanced** section.
-Every forecaster has them.
+Every forecaster has these, and [Chronos-3](forecasters/chronos-3.md#settings) also has the days of history to look at.
 
 | Setting       | Description                  | Default   |
 | ------------- | ---------------------------- | --------- |
