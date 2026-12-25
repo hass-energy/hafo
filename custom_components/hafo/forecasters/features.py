@@ -39,7 +39,7 @@ def recent_pattern(history: Floats, calendar: Calendar, days: int) -> Floats:
     first = np.maximum(ahead // HOURS_PER_DAY + 1, PATTERN_LAG_DAYS)
     source = calendar.days_before(hours, first + np.arange(days)[:, None])
     usable = (source >= 0) & (source < len(history))
-    return _mean(np.where(usable, history[np.where(usable, source, 0)], np.nan))
+    return mean_of_known(np.where(usable, history[np.where(usable, source, 0)], np.nan))
 
 
 def usual_at_hour(problem: Problem) -> Floats:
@@ -90,7 +90,7 @@ def continue_from_latest(fitted: Floats, problem: Problem) -> Floats:
     return np.clip(ahead + latest * share ** np.arange(1, len(ahead) + 1), seen.min(), seen.max())
 
 
-def _mean(values: Floats) -> Floats:
+def mean_of_known(values: Floats) -> Floats:
     """Return the mean of each column's known values, NaN where there are none."""
     finite = np.isfinite(values)
     count = finite.sum(axis=0)

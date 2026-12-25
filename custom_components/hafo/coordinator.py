@@ -25,6 +25,7 @@ from .forecasters import (
     HistoricalShift,
     Problem,
     Regression,
+    SimilarDays,
     TypicalWeek,
     input_row,
 )
@@ -71,6 +72,8 @@ def create_forecaster(hass: HomeAssistant, settings: Mapping[str, Any]) -> Forec
             return Chronos3(settings[CONF_FORECAST_DAYS], model_path(hass))
         case const.FORECAST_TYPE_BOOSTED_TREES:
             return BoostedTrees(settings[CONF_FORECAST_DAYS])
+        case const.FORECAST_TYPE_SIMILAR_DAYS:
+            return SimilarDays(settings[CONF_FORECAST_DAYS])
         case unknown:
             msg = f"Unknown forecast type: {unknown}"
             raise ValueError(msg)

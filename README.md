@@ -104,6 +104,11 @@ The most accurate on most sensors, and downloads 93 MB once.
 Learns steps and combinations of the time and the inputs, with many small decision trees.
 Worth trying when an effect starts suddenly, or depends on two things at once.
 
+### Similar Days
+
+Finds the past days whose inputs were most like those of the coming day, and averages them.
+Easy to explain, and works from ten days of history.
+
 _More forecasting engines coming soon!_
 
 ## 🎯 How It Works

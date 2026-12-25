@@ -131,6 +131,7 @@ nav:
       - Forecasters:
           - user-guide/forecasters/index.md
           - Boosted trees: user-guide/forecasters/boosted-trees.md
+          - Similar days: user-guide/forecasters/similar-days.md
           - Chronos-3: user-guide/forecasters/chronos-3.md
           - Regression: user-guide/forecasters/regression.md
           - Historical Shift: user-guide/forecasters/historical-shift.md

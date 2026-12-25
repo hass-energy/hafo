@@ -6,6 +6,7 @@ from .chronos import Chronos3
 from .features import input_row
 from .historical_shift import HistoricalShift
 from .regression import Regression
+from .similar_days import SimilarDays
 from .typical_week import TypicalWeek
 
 __all__ = [
@@ -17,6 +18,7 @@ __all__ = [
     "HistoricalShift",
     "Problem",
     "Regression",
+    "SimilarDays",
     "TypicalWeek",
     "input_row",
 ]

@@ -10,6 +10,7 @@
           "chronos_3": "Uses what a model from Amazon learned from many other series. Downloads 93 MB once.",
           "historical_shift": "Copies what happened some days ago.",
           "regression": "Learns the effect of the time and of each input, and adds them up.",
+          "similar_days": "Averages the past days that were most like the coming one.",
           "typical_week": "Averages what usually happens at each hour, counting recent and like days most."
         },
         "menu_options": {
@@ -17,6 +18,7 @@
           "chronos_3": "Chronos-3",
           "historical_shift": "Repeat past days",
           "regression": "Regression",
+          "similar_days": "Similar days",
           "typical_week": "Typical week"
         }
       },
