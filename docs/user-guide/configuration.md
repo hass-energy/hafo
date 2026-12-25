@@ -70,7 +70,7 @@ Each is one of these:
 - **Automatic**: only rare spikes in the history are cut down, so that they don't distort the forecast for weeks.
     How far a reading can go depends on the forecaster, and Repeat past days has no limit.
 - **None**: every reading counts in full.
-- **A number**, which you type in: readings past it count as if they were at it, and the forecast and its likely range never go past it.
+- **Number**: readings past it count as if they were at it, and the forecast and its likely range never go past it.
 
 A lowest value of 0 keeps the forecast of a sensor that is never negative, such as solar power, from going below 0.
 
