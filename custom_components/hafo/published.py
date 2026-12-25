@@ -8,7 +8,7 @@ from homeassistant.util import dt as dt_util
 import numpy as np
 
 from .calendar import SECONDS_PER_HOUR, Floats
-from .const import ATTR_FORECAST
+from .const import ATTR_FORECAST, ATTR_INTERPOLATION_MODE, INTERPOLATION_MODE_PREVIOUS
 from .equation import entities_in
 from .errors import ForecastError
 from .history import Series, evaluate
@@ -32,7 +32,11 @@ def published_forecast(hass: HomeAssistant, equation: str, start: int, length: i
 
 
 def _read(state: State, start: int, length: int) -> Series:
-    """Return the hourly averages of an entity's list of times and values, which are joined by straight lines."""
+    """Return the hourly averages of an entity's list of times and values.
+
+    Values are joined by straight lines, or hold until the next one when the
+    entity says so. The last one then holds for as long as the one before it.
+    """
     attribute = state.attributes.get(ATTR_FORECAST)
     points = sorted(
         (time.timestamp(), float(value))
@@ -45,8 +49,13 @@ def _read(state: State, start: int, length: int) -> Series:
         return Series(np.full(length, np.nan))
     times, values = np.array(points).T
     reads = (start + (np.arange(length * READS_PER_HOUR) + 0.5) / READS_PER_HOUR) * SECONDS_PER_HOUR
-    hourly = np.interp(reads, times, values, left=np.nan, right=np.nan).reshape(length, READS_PER_HOUR).mean(axis=1)
-    return Series(hourly, state.attributes.get(ATTR_UNIT_OF_MEASUREMENT))
+    if state.attributes.get(ATTR_INTERPOLATION_MODE) == INTERPOLATION_MODE_PREVIOUS:
+        end = times[-1] + (times[-1] - times[-2] if len(times) > 1 else SECONDS_PER_HOUR)
+        known = (reads >= times[0]) & (reads < end)
+        read = np.where(known, values[np.searchsorted(times, reads, side="right") - 1], np.nan)
+    else:
+        read = np.interp(reads, times, values, left=np.nan, right=np.nan)
+    return Series(read.reshape(length, READS_PER_HOUR).mean(axis=1), state.attributes.get(ATTR_UNIT_OF_MEASUREMENT))
 
 
 def _as_time(value: object) -> datetime | None:
