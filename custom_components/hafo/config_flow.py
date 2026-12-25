@@ -26,6 +26,7 @@ from .const import (
     EQUATION_DOMAINS,
     LIMIT_AUTO,
     LIMIT_NONE,
+    LIMIT_NUMBER,
 )
 from .coordinator import async_get_problems
 from .equation import with_names
@@ -49,14 +50,14 @@ def _days(maximum: int) -> vol.All:
 
 def _advanced() -> section:
     """Return the fields that most forecasts can do without, which start out hidden."""
-    limit = selector.SelectSelector(
-        selector.SelectSelectorConfig(
-            options=[LIMIT_AUTO, LIMIT_NONE],
-            custom_value=True,
-            mode=selector.SelectSelectorMode.DROPDOWN,
-            translation_key="limit",
-        )
-    )
+    # Selectors inside of a choice have to be written out, as it can't validate with their objects.
+    # Without a label, the first two would show their value beneath the choices.
+    choices: dict[str, selector.ChooseSelectorChoiceConfig] = {
+        LIMIT_AUTO: {"selector": {"constant": {"value": LIMIT_AUTO, "label": ""}}},
+        LIMIT_NONE: {"selector": {"constant": {"value": LIMIT_NONE, "label": ""}}},
+        LIMIT_NUMBER: {"selector": {"number": {"mode": "box", "step": "any"}}},
+    }
+    limit = selector.ChooseSelector(selector.ChooseSelectorConfig(choices=choices, translation_key="limit"))
     limits = {vol.Required(name, default=LIMIT_AUTO): limit for name in (CONF_LOWEST, CONF_HIGHEST)}
     return section(vol.Schema(limits), {"collapsed": True})
 
@@ -64,27 +65,36 @@ def _advanced() -> section:
 def _schema(settings: Mapping[str, Any]) -> vol.Schema:
     """Return the fields of a type of forecast, filled in with its current settings."""
     advanced = _advanced()
+    shown = {**settings, CONF_ADVANCED: _with_choices(settings.get(CONF_ADVANCED, advanced.schema({})))}
     equations = EquationsSelector({"domains": list(EQUATION_DOMAINS)})
     fields: dict[str, tuple[Callable[..., vol.Marker], Any, Any]] = {
         CONF_INPUTS: (vol.Optional, [], equations),
         CONF_OUTPUTS: (vol.Required, [], equations),
         CONF_HISTORY_DAYS: (vol.Required, DEFAULT_HISTORY_DAYS, _days(30)),
         CONF_FORECAST_DAYS: (vol.Required, DEFAULT_FORECAST_DAYS, _days(14)),
-        CONF_ADVANCED: (vol.Required, advanced.schema({}), advanced),
+        CONF_ADVANCED: (vol.Required, {}, advanced),
     }
     schema: dict[vol.Marker, Any] = {}
     for name in FORECASTERS[settings[CONF_FORECAST_TYPE]].setting_names():
         marker, default, field = fields[name]
-        schema[marker(name, default=settings.get(name, default))] = field
+        schema[marker(name, default=shown.get(name, default))] = field
     return vol.Schema(schema)
+
+
+def _with_choices(advanced: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the advanced settings with the choice that each limit is, as the form can't tell from its value."""
+    limits: dict[str, Any] = {}
+    for name in (CONF_LOWEST, CONF_HIGHEST):
+        value = advanced[name]
+        choice = value if value in (LIMIT_AUTO, LIMIT_NONE) else LIMIT_NUMBER
+        # The form only fills in a number that is typed, so the other two are here for when they are chosen
+        limits[name] = {LIMIT_AUTO: LIMIT_AUTO, LIMIT_NONE: LIMIT_NONE, choice: value, "active_choice": choice}
+    return {**advanced, **limits}
 
 
 def _limits_error(settings: Mapping[str, Any]) -> ForecastError | None:
     """Return why the lowest and highest can't be used, or None when they can."""
-    try:
-        limits = Limits.from_settings(settings)
-    except ValueError:
-        return ForecastError(Reason.LIMIT_NOT_A_NUMBER)
+    limits = Limits.from_settings(settings)
     if limits.lowest is not None and limits.highest is not None and limits.lowest >= limits.highest:
         return ForecastError(Reason.LIMITS_CROSSED)
     return None

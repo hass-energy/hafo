@@ -33,10 +33,11 @@
         },
         "sections": {
           "advanced": {
+            "description": "Limits on what the outputs can be, such as a lowest value of 0 for a forecast that is never negative. Automatic only cuts down rare spikes in the history, and None changes nothing.",
             "data": { "highest": "Highest value", "lowest": "Lowest value" },
             "data_description": {
-              "highest": "The most the outputs can be. Clear the box and type a number in their unit to keep both the history and the forecast at or below it. Automatic only cuts down rare spikes in the history, and None changes nothing.",
-              "lowest": "The least the outputs can be. Clear the box and type a number in their unit to keep both the history and the forecast at or above it, such as 0 for a forecast that is never negative. Automatic only cuts down rare spikes in the history, and None changes nothing."
+              "highest": "Neither the history nor the forecast goes above this, in the unit of the outputs.",
+              "lowest": "Neither the history nor the forecast goes below this, in the unit of the outputs."
             },
             "name": "Advanced"
           }
@@ -64,10 +65,11 @@
         },
         "sections": {
           "advanced": {
+            "description": "Limits on what the outputs can be, such as a lowest value of 0 for a forecast that is never negative. Automatic only cuts down rare spikes in the history, and None changes nothing.",
             "data": { "highest": "Highest value", "lowest": "Lowest value" },
             "data_description": {
-              "highest": "The most the outputs can be. Clear the box and type a number in their unit to keep both the history and the forecast at or below it. Automatic only cuts down rare spikes in the history, and None changes nothing.",
-              "lowest": "The least the outputs can be. Clear the box and type a number in their unit to keep both the history and the forecast at or above it, such as 0 for a forecast that is never negative. Automatic only cuts down rare spikes in the history, and None changes nothing."
+              "highest": "Neither the history nor the forecast goes above this, in the unit of the outputs.",
+              "lowest": "Neither the history nor the forecast goes below this, in the unit of the outputs."
             },
             "name": "Advanced"
           }
@@ -82,9 +84,6 @@
     "equation_unexpected": { "message": "“{text}” is out of place in the equation." },
     "equation_unfinished": { "message": "The equation isn't finished." },
     "incompatible_units": { "message": "The equation combines {first} with {second}, which don't go together." },
-    "limit_not_a_number": {
-      "message": "The lowest and highest value have to be Automatic, None or a number such as 12.5."
-    },
     "limits_crossed": { "message": "The lowest value has to be below the highest." },
     "no_history": { "message": "The recorder has no hourly statistics for {entity}." },
     "no_outputs": { "message": "Add at least one output." },
@@ -99,6 +98,6 @@
       }
     },
     "equations": { "options": { "remove": "Remove {name}" } },
-    "limit": { "options": { "auto": "Automatic", "none": "None" } }
+    "limit": { "choices": { "auto": "Automatic", "none": "None", "number": "Number" } }
   }
 }

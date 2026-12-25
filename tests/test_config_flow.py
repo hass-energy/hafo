@@ -86,25 +86,30 @@ async def test_outputs_that_cannot_be_forecast(hass: HomeAssistant, outputs: lis
     assert form["data_schema"]({}) == {"outputs": outputs, "history_days": 3, "advanced": ADVANCED}
 
 
-@pytest.mark.parametrize(
-    ("limits", "problem"),
-    [
-        ({"lowest": "zero", "highest": "auto"}, "The lowest and highest value have to be Automatic"),
-        ({"lowest": "auto", "highest": "inf"}, "The lowest and highest value have to be Automatic"),
-        ({"lowest": "5", "highest": "-5"}, "The lowest value has to be below the highest."),
-    ],
-)
-async def test_limits_that_make_no_sense(hass: HomeAssistant, limits: dict[str, str], problem: str) -> None:
+async def test_limits_that_cross(hass: HomeAssistant) -> None:
     """The form says so, and keeps them."""
+    limits = {"lowest": 5, "highest": -5}
     form = await _create(hass, {"outputs": ["sensor.load"], "history_days": 3, "advanced": limits})
     assert form["errors"] == {"advanced": "equation"}
-    assert form["description_placeholders"]["problem"].startswith(problem)
+    assert form["description_placeholders"] == {"problem": "The lowest value has to be below the highest."}
     assert form["data_schema"]({})["advanced"] == limits
+
+
+@pytest.mark.parametrize(("lowest", "choice"), [("auto", "auto"), ("none", "none"), (0.0, "number"), (-2.5, "number")])
+async def test_the_form_shows_what_a_limit_is(hass: HomeAssistant, lowest: str | float, choice: str) -> None:
+    """The element can't tell from the value alone, and takes 0 for one that was never set."""
+    advanced = {"lowest": lowest, "highest": "auto"}
+    entry = await async_setup_forecast(hass, ["sensor.load"], advanced=advanced)
+    form = _shown(await hass.config_entries.options.async_init(entry.entry_id))
+    shown = {str(marker): marker.default() for marker in form["data_schema"].schema}["advanced"]["lowest"]
+    assert shown["active_choice"] == choice
+    assert shown == {"auto": "auto", "none": "none", choice: lowest, "active_choice": choice}
+    assert form["data_schema"]({})["advanced"] == advanced
 
 
 async def test_a_forecast_stays_within_its_limits(hass: HomeAssistant) -> None:
     """That goes for its likely range as well, and they can be changed."""
-    values = {"outputs": ["sensor.load - 5"], "history_days": 3, "advanced": {"lowest": "0", "highest": "none"}}
+    values = {"outputs": ["sensor.load - 5"], "history_days": 3, "advanced": {"lowest": 0, "highest": "none"}}
     created = await _create(hass, values)
     await hass.async_block_till_done()
 

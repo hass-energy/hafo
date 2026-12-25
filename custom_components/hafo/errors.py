@@ -17,7 +17,6 @@ class Reason(StrEnum):
     NO_HISTORY = "no_history"
     TOO_LITTLE_HISTORY = "too_little_history"
     INCOMPATIBLE_UNITS = "incompatible_units"
-    LIMIT_NOT_A_NUMBER = "limit_not_a_number"
     LIMITS_CROSSED = "limits_crossed"
 
 
