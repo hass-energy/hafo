@@ -26,6 +26,9 @@ _FORM = _STEPS["settings"]
 _ADVANCED = _FORM["sections"]["advanced"]
 _LIMIT_CHOICES = _ENGLISH["selector"]["limit"]["choices"]
 
+# How long a slow computer can take to make a forecast
+FORECAST_MS = 30_000
+
 type Limit = float | str
 
 
@@ -60,9 +63,7 @@ class Steps:
         self._open_helpers()
         self._choose_forecaster(forecaster)
         self._fill_form(outputs=outputs, **settings)
-        self.capture.click(self._button("Submit"), "Submit")
-        self.capture.click(self._button("Finish"), "Finish")
-        self.live.settle()
+        self._submit()
 
     def change_forecast(self, name: str, **settings: Any) -> None:
         """Change the settings of a forecast."""
@@ -72,9 +73,7 @@ class Steps:
         self._button("Submit").wait_for()
         self.capture.shoot("Its current settings")
         self._fill_form(**settings)
-        self.capture.click(self._button("Submit"), "Submit")
-        self.capture.click(self._button("Finish"), "Finish")
-        self.live.settle()
+        self._submit()
         self._close_dialogs()
 
     def show_forecast(self, name: str) -> None:
@@ -105,6 +104,13 @@ class Steps:
 
     def _button(self, name: str) -> Locator:
         return self._dialog.get_by_role("button", name=name, exact=True)
+
+    def _submit(self) -> None:
+        self.capture.click(self._button("Submit"), "Submit")
+        # The form stays open until the first forecast is made
+        self._button("Finish").wait_for(timeout=FORECAST_MS)
+        self.capture.click(self._button("Finish"), "Finish")
+        self.live.settle()
 
     def _open_helpers(self) -> None:
         if self.page.url.endswith("/config/helpers"):
