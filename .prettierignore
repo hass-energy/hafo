@@ -8,3 +8,5 @@
 !*.css
 !.prettierrc
 # .md files are handled by mdformat
+custom_components/hafo/www/
+coverage/

@@ -161,6 +161,29 @@ jobs:
           npm ci
           npx --yes prettier@3 --check .
 
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/hafo-selectors
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check, lint and test
+        run: npm run check
+
+      - name: Check that the committed bundle is up to date
+        run: |
+          npm run build
+          git diff --exit-code -- ../../custom_components/hafo/www
+
   mdformat:
     name: Markdown format
     runs-on: ubuntu-latest
@@ -313,6 +336,7 @@ jobs:
       - ruff-lint
       - pyright
       - prettier
+      - frontend
       - mdformat
       - test
       - hassfest

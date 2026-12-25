@@ -65,12 +65,12 @@ The `history_days` parameter determines both:
 
 The sensor provides these attributes:
 
-| Attribute              | Description                                     |
-| ---------------------- | ----------------------------------------------- |
-| `source_entity`        | The entity being forecast                       |
-| `history_days`         | Number of days of history used                  |
-| `last_forecast_update` | When the forecast was last generated            |
-| `forecast`             | List of forecast points with datetime and value |
+| Attribute              | Description                                 |
+| ---------------------- | ------------------------------------------- |
+| `output`               | The entity or equation being forecast       |
+| `history_days`         | Number of days the history is shifted by    |
+| `last_forecast_update` | When the forecast was last generated        |
+| `forecast`             | List of forecast points with time and value |
 
 ### Forecast Format
 

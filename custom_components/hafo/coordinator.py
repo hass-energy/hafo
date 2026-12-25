@@ -1,50 +1,109 @@
-"""Forecaster factory for Home Assistant Forecaster.
+"""Keep a forecast up to date."""
 
-This module provides factory functions to create the appropriate forecaster
-coordinator based on the forecast type configured in the entry.
-"""
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime
+import logging
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
+import numpy as np
 
-from .const import CONF_FORECAST_TYPE, FORECAST_TYPE_HISTORICAL_SHIFT
-from .forecasters.historical_shift import ForecastResult, HistoricalShiftForecaster
+from .calendar import Calendar, epoch_hour, hour_time
+from .const import CONF_FORECAST_TYPE, CONF_HISTORY_DAYS, CONF_OUTPUTS, DOMAIN, FORECAST_TYPE_HISTORICAL_SHIFT
+from .errors import ForecastError, Reason
+from .forecasters import Forecaster, HistoricalShift, Problem
+from .history import async_get_history
 
-# Type alias for any forecaster coordinator
-type ForecasterCoordinator = HistoricalShiftForecaster
+_LOGGER = logging.getLogger(__name__)
 
-# Mapping of forecast types to their coordinator classes
-FORECASTER_TYPES: dict[str, type[ForecasterCoordinator]] = {
-    FORECAST_TYPE_HISTORICAL_SHIFT: HistoricalShiftForecaster,
-}
+# The recorder adds up an hour's statistics seconds after it ends, and nothing changes until the next hour
+UPDATE_MINUTE = 1
 
-
-def create_forecaster(hass: HomeAssistant, entry: ConfigEntry) -> ForecasterCoordinator:
-    """Create the appropriate forecaster coordinator for a config entry.
-
-    Args:
-        hass: Home Assistant instance
-        entry: Config entry containing the forecast type and settings
-
-    Returns:
-        The forecaster coordinator instance
-
-    Raises:
-        ValueError: If the forecast type is not recognized
-
-    """
-    forecast_type = entry.data.get(CONF_FORECAST_TYPE)
-
-    if forecast_type not in FORECASTER_TYPES:
-        msg = f"Unknown forecast type: {forecast_type}"
-        raise ValueError(msg)
-
-    forecaster_class = FORECASTER_TYPES[forecast_type]
-    return forecaster_class(hass, entry)
+type HafoConfigEntry = ConfigEntry[ForecastCoordinator]
 
 
-__all__ = [
-    "ForecastResult",
-    "ForecasterCoordinator",
-    "create_forecaster",
-]
+@dataclass(frozen=True, slots=True)
+class ForecastPoint:
+    """A single point in a forecast time series."""
+
+    time: datetime
+    value: float
+
+
+@dataclass(frozen=True, slots=True)
+class ForecastResult:
+    """The forecast of one output."""
+
+    forecast: list[ForecastPoint]
+    unit: str | None
+    generated_at: datetime
+
+
+def create_forecaster(settings: Mapping[str, Any]) -> Forecaster:
+    """Return the forecaster a forecast's settings ask for."""
+    if settings[CONF_FORECAST_TYPE] == FORECAST_TYPE_HISTORICAL_SHIFT:
+        return HistoricalShift(settings[CONF_HISTORY_DAYS])
+    msg = f"Unknown forecast type: {settings[CONF_FORECAST_TYPE]}"
+    raise ValueError(msg)
+
+
+class ForecastCoordinator(DataUpdateCoordinator[dict[str, ForecastResult]]):
+    """Forecasts every output once an hour. An output that can't be forecast is left out."""
+
+    config_entry: HafoConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: HafoConfigEntry) -> None:
+        """Initialize from a config entry, where its options replace what it was created with."""
+        super().__init__(hass, _LOGGER, config_entry=entry, name=f"{DOMAIN}_{entry.title}")
+        self.settings: Mapping[str, Any] = {**entry.data, **entry.options}
+        self.outputs: list[str] = self.settings[CONF_OUTPUTS]
+        self._forecaster = create_forecaster(self.settings)
+
+    async def async_start(self) -> None:
+        """Make the first forecast, then a new one each hour until the entry unloads."""
+        await self.async_config_entry_first_refresh()
+        self.config_entry.async_on_unload(
+            async_track_time_change(self.hass, self._async_hourly_update, minute=UPDATE_MINUTE, second=0)
+        )
+
+    async def _async_hourly_update(self, _now: datetime) -> None:
+        await self.async_refresh()
+
+    async def _async_update_data(self) -> dict[str, ForecastResult]:
+        """Forecast each output from its history."""
+        now = dt_util.now()
+        hours = self._forecaster.history_hours
+        start = epoch_hour(now) - hours
+        history = await async_get_history(self.hass, self.outputs, start, hours)
+        calendar = Calendar.build(start, hours + self._forecaster.horizon)
+
+        results: dict[str, ForecastResult] = {}
+        errors: list[ForecastError] = []
+        for output, series in history.items():
+            if isinstance(series, ForecastError):
+                errors.append(series)
+                continue
+            problem = Problem(calendar, series.values)
+            values = await self.hass.async_add_executor_job(self._forecaster.forecast, problem)
+            points = [
+                ForecastPoint(hour_time(epoch_hour(now) + int(hour)), float(values[hour]))
+                for hour in np.flatnonzero(np.isfinite(values))
+            ]
+            if points:
+                results[output] = ForecastResult(points, series.unit, now)
+            else:
+                errors.append(ForecastError(Reason.NO_HISTORY, entity=output))
+        if not results:
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key=errors[0].translation_key,
+                translation_placeholders=errors[0].translation_placeholders,
+            ) from errors[0]
+        for error in errors:
+            _LOGGER.warning("%s leaves out an output: %s", self.name, error)
+        return results

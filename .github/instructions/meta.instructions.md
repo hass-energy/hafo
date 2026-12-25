@@ -82,7 +82,7 @@ Each forecaster (HistoricalShift, MovingAverage, Regression) must have...
 
 <!-- ✅ Good: Pattern description -->
 
-Each forecaster type registered in FORECASTER_TYPES must have...
+Each forecaster that create_forecaster returns must have...
 ```
 
 The test for good grouping: if you can't identify the group without enumerating it, it's not a well-defined group.
@@ -109,12 +109,12 @@ Rules contain directives; docs contain explanations.
 
 ## What makes a good rule
 
-| ✅ Good Rule                                     | ❌ Bad Rule                                         |
-| ------------------------------------------------ | --------------------------------------------------- |
-| "Use `str \| None` not `Optional[str]`"          | "Python has several ways to express optional types" |
-| "Keep try blocks minimal"                        | "Error handling is important"                       |
-| "Use `asyncio.gather()` for multiple awaits"     | "Async programming has many benefits"               |
-| "Forecasters are registered in FORECASTER_TYPES" | "HistoricalShift is a forecaster"                   |
+| ✅ Good Rule                                  | ❌ Bad Rule                                         |
+| --------------------------------------------- | --------------------------------------------------- |
+| "Use `str \| None` not `Optional[str]`"       | "Python has several ways to express optional types" |
+| "Keep try blocks minimal"                     | "Error handling is important"                       |
+| "Use `asyncio.gather()` for multiple awaits"  | "Async programming has many benefits"               |
+| "Forecasters are chosen in create_forecaster" | "HistoricalShift is a forecaster"                   |
 
 ## When to update rules vs documentation
 

@@ -2,9 +2,17 @@
 
 Common issues and solutions for HAFO.
 
+## The form has no box for the outputs
+
+**Symptom**: The form only asks for the history days.
+
+**Cause**: The page was opened before HAFO was first used, and doesn't have its form elements yet.
+
+**Solution**: Reload the page, twice if the box is still missing, and open the form again.
+
 ## No Forecast Data
 
-**Symptom**: The forecast sensor shows "unknown" or has no forecast attribute.
+**Symptom**: The forecast sensor shows "unavailable" or has no forecast attribute.
 
 **Possible causes**:
 
@@ -12,11 +20,11 @@ Common issues and solutions for HAFO.
 
     - **Solution**: Wait a few minutes after Home Assistant starts.
 
-2. **No historical data**: The source entity doesn't have enough history.
+2. **No historical data**: An entity in the output doesn't have enough history.
 
     - **Solution**: Wait for the recorder to collect at least `history_days` of data.
 
-3. **Entity not recorded**: The source entity is excluded from the recorder.
+3. **Entity not recorded**: An entity in the output is excluded from the recorder.
 
     - **Solution**: Check your recorder configuration and ensure the entity is included.
 
@@ -36,7 +44,7 @@ Common issues and solutions for HAFO.
 
 3. **Missing data**: Gaps in the historical data.
 
-    - **Solution**: Check that the source entity was available during the history period.
+    - **Solution**: Check that every entity in the output was available during the history period.
 
 ## Sensor Not Updating
 

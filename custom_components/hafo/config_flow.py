@@ -1,27 +1,70 @@
 """Config flow for Home Assistant Forecaster integration."""
 
+from collections.abc import Mapping
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
+from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
+from .calendar import epoch_hour
 from .const import (
     CONF_FORECAST_TYPE,
     CONF_HISTORY_DAYS,
-    CONF_SOURCE_ENTITY,
-    DEFAULT_FORECAST_TYPE,
+    CONF_OUTPUTS,
     DEFAULT_HISTORY_DAYS,
     DOMAIN,
+    EQUATION_DOMAINS,
     FORECAST_TYPE_HISTORICAL_SHIFT,
 )
+from .coordinator import create_forecaster
+from .equation import with_names
+from .errors import ForecastError, Reason, async_describe
+from .frontend import EquationsSelector, async_register_frontend
+from .history import async_get_history
+
+
+def _schema(current: Mapping[str, Any]) -> vol.Schema:
+    """Return the fields of a forecast, filled in with its current settings."""
+    return vol.Schema(
+        {
+            vol.Required(CONF_OUTPUTS, default=current.get(CONF_OUTPUTS, [])): EquationsSelector(
+                {"domains": list(EQUATION_DOMAINS)}
+            ),
+            vol.Required(CONF_HISTORY_DAYS, default=current.get(CONF_HISTORY_DAYS, DEFAULT_HISTORY_DAYS)): vol.All(
+                selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=1,
+                        max=30,
+                        step=1,
+                        mode=selector.NumberSelectorMode.BOX,
+                        unit_of_measurement="days",
+                    )
+                ),
+                vol.Coerce(int),
+            ),
+        }
+    )
+
+
+async def _async_problem(hass: HomeAssistant, settings: Mapping[str, Any]) -> str | None:
+    """Return why settings can't be forecast with in words, or None when they can."""
+    if not settings[CONF_OUTPUTS]:
+        return await async_describe(hass, ForecastError(Reason.NO_OUTPUTS))
+    hours = create_forecaster(settings).history_hours
+    history = await async_get_history(hass, settings[CONF_OUTPUTS], epoch_hour(dt_util.utcnow()) - hours, hours)
+    for result in history.values():
+        if isinstance(result, ForecastError):
+            return await async_describe(hass, result)
+    return None
 
 
 class HafoConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Home Assistant Forecaster."""
 
-    VERSION = 1
+    VERSION = 2
 
     @staticmethod
     @callback
@@ -29,114 +72,40 @@ class HafoConfigFlow(ConfigFlow, domain=DOMAIN):
         """Get the options flow for this handler."""
         return HafoOptionsFlow()
 
-    async def async_step_user(
-        self,
-        user_input: dict[str, Any] | None = None,
-    ) -> ConfigFlowResult:
-        """Handle the initial step."""
-        errors: dict[str, str] = {}
-
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose what to forecast."""
+        await async_register_frontend(self.hass)
+        problem: str | None = None
         if user_input is not None:
-            # Validate the source entity exists
-            source_entity = user_input[CONF_SOURCE_ENTITY]
-            if self.hass.states.get(source_entity) is None:
-                errors[CONF_SOURCE_ENTITY] = "entity_not_found"
-            else:
-                # Create unique ID from source entity
-                await self.async_set_unique_id(f"{DOMAIN}_{source_entity}")
-                self._abort_if_unique_id_configured()
-
-                # Create a friendly title from the source entity
-                state = self.hass.states.get(source_entity)
-                friendly_name = state.attributes.get("friendly_name", source_entity) if state else source_entity
-                title = friendly_name
-
-                return self.async_create_entry(
-                    title=title,
-                    data=user_input,
-                )
-
-        # Build the schema for user input
-        schema = vol.Schema(
-            {
-                vol.Required(CONF_SOURCE_ENTITY): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain=["sensor", "input_number"])
-                ),
-                vol.Optional(
-                    CONF_HISTORY_DAYS,
-                    default=DEFAULT_HISTORY_DAYS,
-                ): selector.NumberSelector(
-                    selector.NumberSelectorConfig(
-                        min=1,
-                        max=30,
-                        step=1,
-                        mode=selector.NumberSelectorMode.BOX,
-                        unit_of_measurement="days",
-                    )
-                ),
-                vol.Optional(
-                    CONF_FORECAST_TYPE,
-                    default=DEFAULT_FORECAST_TYPE,
-                ): selector.SelectSelector(
-                    selector.SelectSelectorConfig(
-                        options=[
-                            selector.SelectOptionDict(
-                                value=FORECAST_TYPE_HISTORICAL_SHIFT,
-                                label="Historical Shift",
-                            ),
-                        ],
-                        mode=selector.SelectSelectorMode.DROPDOWN,
-                    )
-                ),
-            }
-        )
-
+            settings = {CONF_FORECAST_TYPE: FORECAST_TYPE_HISTORICAL_SHIFT, **user_input}
+            problem = await _async_problem(self.hass, settings)
+            if problem is None:
+                self._async_abort_entries_match(settings)
+                title = ", ".join(with_names(self.hass, output) for output in settings[CONF_OUTPUTS])
+                return self.async_create_entry(title=title, data=settings)
         return self.async_show_form(
             step_id="user",
-            data_schema=schema,
-            errors=errors,
+            data_schema=_schema(user_input or {}),
+            errors={CONF_OUTPUTS: "equation"} if problem else {},
+            description_placeholders={"problem": problem or ""},
         )
 
 
 class HafoOptionsFlow(OptionsFlow):
     """Handle options flow for Home Assistant Forecaster."""
 
-    async def async_step_init(
-        self,
-        user_input: dict[str, Any] | None = None,
-    ) -> ConfigFlowResult:
-        """Handle options flow."""
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Change everything about a forecast."""
+        await async_register_frontend(self.hass)
+        settings = {**self.config_entry.data, **self.config_entry.options, **(user_input or {})}
+        problem: str | None = None
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
-
-        # Get current config
-        entry = self.hass.config_entries.async_get_entry(self.handler)  # type: ignore[arg-type]
-        if entry is None:
-            return self.async_abort(reason="entry_not_found")
-
-        # Read from options first (previously saved), fall back to data (initial config)
-        current_history_days = entry.options.get(
-            CONF_HISTORY_DAYS, entry.data.get(CONF_HISTORY_DAYS, DEFAULT_HISTORY_DAYS)
-        )
-
-        schema = vol.Schema(
-            {
-                vol.Optional(
-                    CONF_HISTORY_DAYS,
-                    default=current_history_days,
-                ): selector.NumberSelector(
-                    selector.NumberSelectorConfig(
-                        min=1,
-                        max=30,
-                        step=1,
-                        mode=selector.NumberSelectorMode.BOX,
-                        unit_of_measurement="days",
-                    )
-                ),
-            }
-        )
-
+            problem = await _async_problem(self.hass, settings)
+            if problem is None:
+                return self.async_create_entry(data=user_input)
         return self.async_show_form(
             step_id="init",
-            data_schema=schema,
+            data_schema=_schema(settings),
+            errors={CONF_OUTPUTS: "equation"} if problem else {},
+            description_placeholders={"problem": problem or ""},
         )

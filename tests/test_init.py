@@ -1,197 +1,87 @@
-"""Tests for the HAFO integration initialization."""
+"""Tests for setting up and updating a forecast."""
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from datetime import timedelta
 
-from homeassistant.const import Platform
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+import numpy as np
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.hafo import async_reload_entry, async_setup_entry, async_unload_entry, async_update_listener
-from custom_components.hafo.const import (
-    CONF_FORECAST_TYPE,
-    CONF_HISTORY_DAYS,
-    CONF_SOURCE_ENTITY,
-    DOMAIN,
-    FORECAST_TYPE_HISTORICAL_SHIFT,
-)
-from custom_components.hafo.coordinator import create_forecaster
-from custom_components.hafo.forecasters.historical_shift import HistoricalShiftForecaster
+from custom_components.hafo.const import DOMAIN
+
+from .recorder import NOW, async_add_sensor, async_setup_forecast
+
+WEEK = np.arange(7 * 24, dtype=np.float64)
 
 
-@pytest.fixture
-def mock_config_entry(hass: HomeAssistant) -> MockConfigEntry:
-    """Create a mock config entry."""
+async def test_a_version_1_entry_keeps_its_sensor(recorded_hass: HomeAssistant) -> None:
+    """The one source becomes the only output, and options move in with the rest."""
+    await async_add_sensor(recorded_hass, "sensor.load", WEEK, name="Load")
     entry = MockConfigEntry(
         domain=DOMAIN,
-        title="Test Forecast",
+        unique_id="hafo_sensor.load",
         data={
-            CONF_SOURCE_ENTITY: "sensor.test_power",
-            CONF_HISTORY_DAYS: 7,
-            CONF_FORECAST_TYPE: FORECAST_TYPE_HISTORICAL_SHIFT,
+            "forecast_type": "historical_shift",
+            "source_entity": "sensor.load",
+            "history_days": 7.0,
+            "source_unit_of_measurement": "kW",
         },
-        entry_id="test_entry_id",
+        options={"history_days": 2.0},
     )
-    entry.add_to_hass(hass)
-    return entry
-
-
-async def test_forecaster_creation(hass: HomeAssistant, mock_config_entry: MockConfigEntry) -> None:
-    """Test that forecaster can be created and configured."""
-    # Set up a test entity
-    hass.states.async_set("sensor.test_power", "100.0", {"unit_of_measurement": "W"})
-
-    # Create forecaster via factory
-    forecaster = create_forecaster(hass, mock_config_entry)
-
-    assert forecaster is not None
-    assert isinstance(forecaster, HistoricalShiftForecaster)
-    assert forecaster.source_entity == "sensor.test_power"
-    assert forecaster.history_days == 7
-
-
-async def test_forecaster_update(hass: HomeAssistant, mock_config_entry: MockConfigEntry) -> None:
-    """Test that forecaster can perform update."""
-    hass.states.async_set("sensor.test_power", "100.0", {"unit_of_measurement": "W"})
-
-    forecaster = create_forecaster(hass, mock_config_entry)
-
-    # Mock the update to avoid recorder dependency
-    with patch.object(forecaster, "_async_update_data", new_callable=AsyncMock, return_value=None):
-        await forecaster.async_refresh()
-
-    # Verify we can access the data
-    assert forecaster.last_update_success is True
-
-
-async def test_forecaster_cleanup(hass: HomeAssistant, mock_config_entry: MockConfigEntry) -> None:
-    """Test that forecaster cleanup works."""
-    hass.states.async_set("sensor.test_power", "100.0", {"unit_of_measurement": "W"})
-
-    forecaster = create_forecaster(hass, mock_config_entry)
-
-    # Cleanup should not raise
-    forecaster.cleanup()
-
-
-async def test_create_forecaster_unknown_type(hass: HomeAssistant) -> None:
-    """Test that create_forecaster raises for unknown forecast type."""
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        title="Test Forecast",
-        data={
-            CONF_SOURCE_ENTITY: "sensor.test_power",
-            CONF_HISTORY_DAYS: 7,
-            CONF_FORECAST_TYPE: "unknown_type",
-        },
-        entry_id="test_entry_id",
+    entry.add_to_hass(recorded_hass)
+    registry = er.async_get(recorded_hass)
+    known = registry.async_get_or_create(
+        "sensor", DOMAIN, f"{entry.entry_id}_forecast", suggested_object_id="renamed", config_entry=entry
     )
-    entry.add_to_hass(hass)
 
-    with pytest.raises(ValueError, match="Unknown forecast type"):
-        create_forecaster(hass, entry)
+    await recorded_hass.config_entries.async_setup(entry.entry_id)
+    await recorded_hass.async_block_till_done()
 
-
-async def test_async_setup_entry(hass: HomeAssistant, mock_config_entry: MockConfigEntry) -> None:
-    """async_setup_entry creates coordinator, refreshes, and forwards to platforms."""
-    coordinator = create_forecaster(hass, mock_config_entry)
-    with (
-        patch(
-            "custom_components.hafo.create_forecaster",
-            return_value=coordinator,
-        ),
-        patch.object(
-            coordinator,
-            "async_config_entry_first_refresh",
-            new_callable=AsyncMock,
-        ) as mock_refresh,
-        patch.object(
-            hass.config_entries,
-            "async_forward_entry_setups",
-            new_callable=AsyncMock,
-        ) as mock_forward,
-        patch.object(
-            mock_config_entry,
-            "add_update_listener",
-            return_value=MagicMock(),
-        ) as mock_listener,
-    ):
-        result = await async_setup_entry(hass, mock_config_entry)
-
-    assert result is True
-    assert mock_config_entry.runtime_data is coordinator
-    mock_refresh.assert_awaited_once()
-    mock_forward.assert_awaited_once_with(mock_config_entry, [Platform.SENSOR])
-    mock_listener.assert_called_once()
+    assert (entry.version, entry.unique_id, dict(entry.options)) == (2, None, {})
+    assert entry.data == {"forecast_type": "historical_shift", "outputs": ["sensor.load"], "history_days": 2}
+    assert [found.entity_id for found in registry.entities.values()] == [known.entity_id]
+    state = recorded_hass.states.get("sensor.renamed")
+    assert state is not None
+    assert [point["value"] for point in state.attributes["forecast"]] == WEEK[-48:].tolist()
 
 
-async def test_async_unload_entry(hass: HomeAssistant, mock_config_entry: MockConfigEntry) -> None:
-    """async_unload_entry unloads platforms and cleans up coordinator."""
-    coordinator = create_forecaster(hass, mock_config_entry)
-    mock_config_entry.runtime_data = coordinator
-
-    with patch.object(
-        hass.config_entries,
-        "async_unload_platforms",
-        new_callable=AsyncMock,
-        return_value=True,
-    ) as mock_unload:
-        result = await async_unload_entry(hass, mock_config_entry)
-
-    assert result is True
-    mock_unload.assert_awaited_once_with(mock_config_entry, [Platform.SENSOR])
-    # Coordinator.cleanup() was called (no-op for this coordinator, but path is covered)
-    coordinator.cleanup()
+async def test_setup_is_tried_again_without_history(recorded_hass: HomeAssistant) -> None:
+    """Statistics can still build up."""
+    await async_add_sensor(recorded_hass, "sensor.load", name="Load")
+    entry = await async_setup_forecast(recorded_hass, ["sensor.load"])
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.reason is not None
+    assert "sensor.load" in entry.reason
 
 
-async def test_async_unload_entry_false_when_unload_fails(
-    hass: HomeAssistant, mock_config_entry: MockConfigEntry
-) -> None:
-    """async_unload_entry returns False when platform unload fails."""
-    coordinator = create_forecaster(hass, mock_config_entry)
-    mock_config_entry.runtime_data = coordinator
+async def test_a_new_forecast_is_made_every_hour(recorded_hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    """The forecast moves on once the last hour's statistics are in."""
+    await async_add_sensor(recorded_hass, "sensor.load", WEEK, name="Load")
+    entry = await async_setup_forecast(recorded_hass, ["sensor.load"])
+    first = entry.runtime_data.data["sensor.load"].forecast
 
-    with patch.object(
-        hass.config_entries,
-        "async_unload_platforms",
-        new_callable=AsyncMock,
-        return_value=False,
-    ):
-        result = await async_unload_entry(hass, mock_config_entry)
+    freezer.move_to((NOW + timedelta(hours=1)).replace(minute=1, second=0))
+    async_fire_time_changed(recorded_hass)
+    await recorded_hass.async_block_till_done(wait_background_tasks=True)
 
-    assert result is False
+    assert entry.runtime_data.data["sensor.load"].forecast == first[1:]
 
 
-async def test_async_reload_entry(hass: HomeAssistant, mock_config_entry: MockConfigEntry) -> None:
-    """async_reload_entry unloads then sets up again."""
-    coordinator = create_forecaster(hass, mock_config_entry)
-    mock_config_entry.runtime_data = coordinator
-
-    with (
-        patch(
-            "custom_components.hafo.async_unload_entry",
-            new_callable=AsyncMock,
-            return_value=True,
-        ) as mock_unload,
-        patch(
-            "custom_components.hafo.async_setup_entry",
-            new_callable=AsyncMock,
-            return_value=True,
-        ) as mock_setup,
-    ):
-        await async_reload_entry(hass, mock_config_entry)
-
-    mock_unload.assert_awaited_once_with(hass, mock_config_entry)
-    mock_setup.assert_awaited_once_with(hass, mock_config_entry)
+async def test_unknown_forecast_type(recorded_hass: HomeAssistant) -> None:
+    """An entry from a newer version isn't forecast in some other way."""
+    entry = await async_setup_forecast(recorded_hass, ["sensor.load"], forecast_type="magic")
+    assert entry.state is ConfigEntryState.SETUP_ERROR
 
 
-async def test_async_update_listener_reloads_entry(hass: HomeAssistant, mock_config_entry: MockConfigEntry) -> None:
-    """async_update_listener triggers config entry reload."""
-    with patch.object(
-        hass.config_entries,
-        "async_reload",
-        new_callable=AsyncMock,
-    ) as mock_reload:
-        await async_update_listener(hass, mock_config_entry)
-
-    mock_reload.assert_awaited_once_with(mock_config_entry.entry_id)
+@pytest.mark.usefixtures("recorded_hass")
+async def test_unload(hass: HomeAssistant) -> None:
+    """The sensors go away."""
+    await async_add_sensor(hass, "sensor.load", WEEK, name="Load")
+    entry = await async_setup_forecast(hass, ["sensor.load"])
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    state = hass.states.get("sensor.load_forecast")
+    assert state is not None
+    assert state.state == "unavailable"

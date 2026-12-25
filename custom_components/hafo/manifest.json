@@ -1,6 +1,7 @@
 {
   "domain": "hafo",
   "name": "HAFO Forecast",
+  "after_dependencies": ["frontend", "http"],
   "codeowners": ["@TrentHouliston"],
   "config_flow": true,
   "dependencies": ["recorder"],
@@ -8,6 +9,6 @@
   "integration_type": "helper",
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/hass-energy/hafo/issues",
-  "requirements": [],
+  "requirements": ["numpy>=2.3.2"],
   "version": "0.1.1"
 }

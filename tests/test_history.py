@@ -1,0 +1,82 @@
+"""Tests for working out the history of equations."""
+
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+import numpy as np
+import pytest
+
+from custom_components.hafo.calendar import Floats, epoch_hour
+from custom_components.hafo.errors import ForecastError
+from custom_components.hafo.history import Series, async_get_history, evaluate
+
+from .recorder import async_add_sensor
+
+LOAD = np.array([1.0, 2.0, 3.0, 4.0])
+AC = np.array([0.0, 500.0, 1000.0, 2000.0])
+HISTORY = {
+    "sensor.load": Series(LOAD, "kW"),
+    "sensor.ac": Series(AC, "W"),
+    "sensor.indoor": Series(LOAD * 10, "°C"),
+    "sensor.outdoor": Series(LOAD * 18 + 32, "°F"),
+    "sensor.count": Series(LOAD),
+    "sensor.new": Series(np.full(4, np.nan), "kW"),
+}
+
+
+@pytest.mark.parametrize(
+    ("equation", "expected", "unit"),
+    [
+        pytest.param("sensor.load", LOAD, "kW", id="entity"),
+        pytest.param("sensor.load - sensor.ac", LOAD - AC / 1000, "kW", id="converted"),
+        pytest.param("sensor.ac + sensor.load", AC + LOAD * 1000, "W", id="first-unit"),
+        pytest.param("sensor.load - (sensor.load + 0.5)", np.full(4, -0.5), "kW", id="number-takes-the-unit"),
+        pytest.param("1 - -sensor.load", 1 + LOAD, "kW", id="negative"),
+        pytest.param("2 * sensor.load / 4", LOAD / 2, "kW", id="scaled"),
+        pytest.param("sensor.indoor - sensor.outdoor", np.zeros(4), "°C", id="offset-units"),
+        pytest.param("sensor.ac / sensor.load", AC / 1000 / LOAD, None, id="share"),
+        pytest.param("1 / sensor.load", 1 / LOAD, None, id="nameless-unit"),
+        pytest.param("sensor.count + 1", LOAD + 1, None, id="no-unit"),
+        pytest.param("sensor.load / sensor.ac", [np.nan, 4, 3, 2], None, id="divided-by-zero"),
+    ],
+)
+def test_equations(equation: str, expected: Floats, unit: str | None) -> None:
+    """Values are converted where they meet, and the result says which unit it is in."""
+    found = evaluate(equation, HISTORY)
+    np.testing.assert_allclose(found.values, expected, atol=1e-9)
+    assert found.unit == unit
+
+
+@pytest.mark.parametrize(
+    ("equation", "reason"),
+    [
+        ("sensor.load - sensor.outdoor", "incompatible_units"),
+        ("sensor.load / sensor.outdoor", "incompatible_units"),
+        ("sensor.load * sensor.outdoor", "incompatible_units"),
+        ("sensor.load - sensor.new", "no_history"),
+        ("sensor.load - sensor.gone", "no_history"),
+    ],
+)
+def test_equations_without_a_result(equation: str, reason: str) -> None:
+    """A mistake is reported instead of giving a wrong result."""
+    with pytest.raises(ForecastError) as raised:
+        evaluate(equation, HISTORY)
+    assert raised.value.translation_key == reason
+
+
+async def test_reading_the_recorder(recorded_hass: HomeAssistant) -> None:
+    """Hours line up, a missing one is unknown, and one bad equation doesn't spoil the others."""
+    await async_add_sensor(recorded_hass, "sensor.load", [9, 1, np.nan, 3], name="Load")
+    await async_add_sensor(recorded_hass, "sensor.ac", [1, 1, 1], name="AC", unit="W")
+    # A sensor that is now shown in another unit than it was recorded in
+    recorded_hass.states.async_set("sensor.ac", "1", {"unit_of_measurement": "kW"})
+
+    start = epoch_hour(dt_util.utcnow()) - 3
+    found = await async_get_history(recorded_hass, ["sensor.load + sensor.ac", "sensor.ac", "sensor.load -"], start, 3)
+
+    total, ac, broken = found.values()
+    assert isinstance(total, Series)
+    np.testing.assert_allclose(total.values, [1.001, np.nan, 3.001])
+    assert isinstance(ac, Series)
+    assert (ac.values.tolist(), ac.unit) == (pytest.approx([0.001] * 3), "kW")
+    assert isinstance(broken, ForecastError)
+    assert broken.translation_key == "equation_unfinished"

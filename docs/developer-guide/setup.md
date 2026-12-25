@@ -39,6 +39,15 @@ npm install
 
 This installs Prettier for JSON formatting.
 
+The form's elements have dependencies of their own.
+Build them again after changing them, and commit the result:
+
+```bash
+cd frontend/hafo-selectors
+npm ci
+npm run build
+```
+
 ### 4. Verify Setup
 
 Run the test suite to verify everything is working:

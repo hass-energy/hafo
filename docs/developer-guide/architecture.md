@@ -20,16 +20,27 @@ flowchart TD
 Handles the UI configuration for creating forecast helpers.
 Uses Home Assistant's helper pattern for entity creation.
 
+### Form elements (`frontend.py`, `frontend/hafo-selectors/`)
+
+`EquationsSelector` is a list of equations of entities, which any field that needs one can use.
+Home Assistant shows it with an element that HAFO brings along.
+Its source is in `frontend/hafo-selectors/`, and is built into `custom_components/hafo/www/`.
+
+### History (`equation.py`, `history.py`)
+
+`equation.py` reads an equation, and `history.py` works it out from the hourly statistics of its entities.
+
+### Coordinator (`coordinator.py`)
+
+Reads the history of every output and runs the forecaster on it.
+It does so once an hour, a minute past, as that is when the recorder has added up the last hour.
+Nothing a forecast is made from changes in between.
+
 ### Forecasters (`forecasters/`)
 
-Each forecaster **is** a coordinator - they extend `DataUpdateCoordinator` directly.
-This design allows each forecaster to determine its own update interval based on its data source characteristics.
-
-The coordinator module (`coordinator.py`) provides a factory function `create_forecaster()` that instantiates the appropriate forecaster type based on configuration.
-
-Currently implemented:
-
-- **HistoricalShiftForecaster**: Extends `DataUpdateCoordinator`, shifts history forward by N days, updates hourly
+A forecaster turns the past hours of an output into the hours ahead.
+It works on arrays of hourly values and knows nothing of the recorder, so it can be tested on its own.
+`create_forecaster()` in `coordinator.py` returns the one a helper is set up with.
 
 ### Sensor (`sensor.py`)
 
@@ -39,10 +50,9 @@ Provides the forecast as both state (current value) and attributes (full series)
 ## Data Flow
 
 1. **Configuration**: User creates a forecast helper via the config flow
-2. **Initialization**: The appropriate forecaster coordinator is created via `create_forecaster()`
-3. **Fetching**: Forecaster fetches statistics from the recorder on its update interval
-4. **Transformation**: Historical data is shifted forward to project into the future
-5. **Exposure**: Sensor exposes the forecast data
+2. **Fetching**: The coordinator reads the outputs' history from the recorder
+3. **Forecasting**: The forecaster turns each output's history into its next hours
+4. **Exposure**: A sensor for each output exposes its forecast
 
 Note: Forecast cycling (repeating patterns to fill longer horizons) is **not** done by HAFO.
 Consumers of the forecast (like HAEO) are responsible for cycling data to meet their specific horizon requirements.
@@ -51,15 +61,7 @@ Consumers of the forecast (like HAEO) are responsible for cycling data to meet t
 
 To add a new forecasting algorithm:
 
-1. Create a new module in `forecasters/`
-2. Extend `DataUpdateCoordinator` and implement `_async_update_data()`
-3. Define an appropriate `UPDATE_INTERVAL` for the data source
-4. Register it in `FORECASTER_TYPES` in `coordinator.py`
-5. Add the option to the config flow dropdown
-6. Add documentation
-
-## Extension Points
-
-- **New Forecasters**: Add coordinator classes in `forecasters/` and register in `FORECASTER_TYPES`
-- **New Sensors**: Add sensor types in `sensor.py`
-- **Data Sources**: Each forecaster can fetch from different sources (recorder, APIs, etc.)
+1. Create a class in `forecasters/` with what the `Forecaster` protocol asks for
+2. Return it from `create_forecaster()` in `coordinator.py`
+3. Add its settings to the config flow
+4. Add documentation
