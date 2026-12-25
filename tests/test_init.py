@@ -70,6 +70,16 @@ async def test_a_new_forecast_is_made_every_hour(recorded_hass: HomeAssistant, f
     assert entry.runtime_data.data["sensor.load"].forecast == first[1:]
 
 
+async def test_an_entry_of_a_later_minor_version(recorded_hass: HomeAssistant) -> None:
+    """Going back to an earlier version of hafo leaves an entry it can still read as it is."""
+    await async_add_sensor(recorded_hass, "sensor.load", WEEK, name="Load")
+    data = {"forecast_type": "historical_shift", "outputs": ["sensor.load"], "history_days": 7}
+    entry = MockConfigEntry(domain=DOMAIN, version=2, minor_version=2, data=data)
+    entry.add_to_hass(recorded_hass)
+    assert await recorded_hass.config_entries.async_setup(entry.entry_id)
+    assert entry.data == data
+
+
 async def test_unknown_forecast_type(recorded_hass: HomeAssistant) -> None:
     """An entry from a newer version isn't forecast in some other way."""
     entry = await async_setup_forecast(recorded_hass, ["sensor.load"], forecast_type="magic")

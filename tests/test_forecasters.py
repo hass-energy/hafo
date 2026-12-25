@@ -378,3 +378,9 @@ def test_chronos_looks_at_the_future_of_inputs(tiny_model: Path) -> None:
     warmer = np.where(np.arange(len(WEATHER)) < HISTORY, WEATHER, WEATHER + 5)
     chronos = Chronos3(2, tiny_model)
     assert not np.allclose(_forecast(chronos, LOAD[:HISTORY], warmer), _forecast(chronos, LOAD[:HISTORY], WEATHER))
+
+
+def test_no_readings_have_no_spikes() -> None:
+    """An output that is still unknown stays that way."""
+    unknown = np.full(HISTORY, np.nan)
+    np.testing.assert_array_equal(without_spikes(unknown), unknown)
