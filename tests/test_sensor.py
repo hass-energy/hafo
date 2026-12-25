@@ -63,43 +63,25 @@ async def test_the_device_class_fits_the_unit(
 ) -> None:
     """A ratio of two powers isn't a power."""
     entry = await async_setup_forecast(hass, [output])
-    sensors = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
-    (sensor,) = (found for found in sensors if not found.disabled)
+    (sensor,) = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     attributes = _state(hass, sensor.entity_id).attributes
     assert (attributes.get("unit_of_measurement"), attributes.get("device_class")) == (unit, device_class)
 
 
 async def test_the_likely_range(hass: HomeAssistant) -> None:
-    """Each point has its range, and each end has a sensor for whoever turns it on."""
-    entry = await async_setup_forecast(hass, ["sensor.load"], history_days=1)
-    registry = er.async_get(hass)
-    ends = {"p10": "sensor.load_forecast_10", "p90": "sensor.load_forecast_90"}
-    for entity_id in ends.values():
-        assert hass.states.get(entity_id) is None
-        registry.async_update_entity(entity_id, disabled_by=None)
-    await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
-
-    points = _state(hass, "sensor.load_forecast").attributes["forecast"]
+    """Each point has its range next to its value."""
+    await async_setup_forecast(hass, ["sensor.load"], history_days=1)
+    point = _state(hass, "sensor.load_forecast").attributes["forecast"][0]
     # The load rises by as much every day, which repeating a day misses by
-    assert points[0]["value"] + 0.24 == pytest.approx(points[0]["p50"], abs=0.02)
-    for key, entity_id in ends.items():
-        state = _state(hass, entity_id)
-        assert float(state.state) == pytest.approx(points[0][key])
-        assert state.attributes["forecast"] == [{"time": point["time"], "value": point[key]} for point in points]
-        assert (state.attributes["output"], state.attributes["unit_of_measurement"]) == ("sensor.load", "kW")
-    assert _state(hass, ends["p90"]).name == "Load Forecast 90%"
+    assert point["value"] + 0.24 == pytest.approx(point["p50"], abs=0.02)
+    assert point["p10"] <= point["p50"] <= point["p90"]
 
 
 async def test_no_range_yet(hass: HomeAssistant) -> None:
-    """A forecast from too little history to tell has no ends."""
+    """A forecast from too little history to tell has no range."""
     await async_add_sensor(hass, "sensor.recent", LOAD[-24:], name="Recent")
-    entry = await async_setup_forecast(hass, ["sensor.recent"], history_days=1)
-    er.async_get(hass).async_update_entity("sensor.recent_forecast_90", disabled_by=None)
-    await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
+    await async_setup_forecast(hass, ["sensor.recent"], history_days=1)
     assert set(_state(hass, "sensor.recent_forecast").attributes["forecast"][0]) == {"time", "value"}
-    assert _state(hass, "sensor.recent_forecast_90").state == "unavailable"
 
 
 async def test_a_device_class_of_its_own(hass: HomeAssistant) -> None:
@@ -115,7 +97,6 @@ async def test_an_output_without_history_leaves_the_others_working(hass: HomeAss
     entry = await async_setup_forecast(hass, [output, "sensor.load"])
     assert list(entry.runtime_data.data) == ["sensor.load"]
     sensors = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
-    enabled = {sensor.entity_id for sensor in sensors if not sensor.disabled}
-    (missing,) = enabled - {"sensor.load_forecast"}
+    (missing,) = [sensor.entity_id for sensor in sensors if sensor.entity_id != "sensor.load_forecast"]
     assert _state(hass, missing).state == "unavailable"
     assert float(_state(hass, "sensor.load_forecast").state) > 0
