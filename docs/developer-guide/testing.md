@@ -63,6 +63,43 @@ async def test_forecast(recorded_hass: HomeAssistant) -> None:
 2. **Integration Tests**: Test component setup and teardown
 3. **Config Flow Tests**: Test the configuration UI
 
+## Walkthroughs
+
+The [walkthroughs](../walkthroughs/index.md) are tests as well.
+Each one runs in a real Home Assistant with a web server and a browser, so it fails when a step can't be done or doesn't do what the page says.
+It also takes the screenshots for the page.
+
+They take longer than the other tests, so they only run when asked for:
+
+```bash
+uv run playwright install firefox
+uv run pytest -m guide
+```
+
+To run one walkthrough:
+
+```bash
+uv run python -m tools.guides.runner docs/walkthroughs/solar.md
+```
+
+The steps are in the page's Markdown, in blocks that the documentation shows as a slideshow:
+
+````markdown
+```guide
+add_forecast("chronos_3", outputs=["Solar power"], lowest=0)
+check_forecast("Solar power", lowest=0)
+```
+````
+
+`tools/guides/steps.py` has everything a block can do.
+Follow a change with `check_forecast`, as a screenshot doesn't fail when it shows the wrong thing.
+
+Home Assistant runs in the made-up home of `tools/demo_home.py`, whose clock stands still.
+The model that Chronos-3 needs is downloaded once, and kept in `.cache/hafo/`.
+
+The screenshots are not committed.
+Without them, the documentation shows a note in their place.
+
 ## Coverage
 
 Coverage is enforced on changed lines via Codecov.

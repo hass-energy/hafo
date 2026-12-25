@@ -5,7 +5,8 @@ This guide covers everything you need to know to use HAFO effectively.
 ## Getting Started
 
 1. **[Installation](installation.md)** - Install HAFO via HACS or manually
-2. **[Configuration](configuration.md)** - Create your first forecast helper
+2. **[Walkthroughs](../walkthroughs/index.md)** - Follow a forecast from start to finish
+3. **[Configuration](configuration.md)** - Every setting of a forecast helper
 
 ## Forecasters
 

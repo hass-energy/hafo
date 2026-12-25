@@ -254,6 +254,46 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
   #endregion
 
+  #region Guides
+  # =============================================================================
+  # Walkthroughs in a real Home Assistant
+  # =============================================================================
+
+  guides:
+    name: Guides
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@61cb8a9741eeb8a550a1b8544337180c0fc8476b # v7.2.0
+
+      - name: Install the project
+        run: uv sync --locked --all-extras --dev
+
+      - name: Install the browser
+        run: uv run playwright install --with-deps firefox
+
+      - name: Keep what the forecasters download
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/hafo
+          key: hafo-${{ hashFiles('custom_components/hafo/forecasters/*.py') }}
+          restore-keys: hafo-
+
+      - name: Run the walkthroughs
+        run: uv run pytest -m guide
+
+      - name: Keep the screenshots of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: guides
+          path: docs/walkthroughs/*/
+  #endregion
+
   #region Validation
   # =============================================================================
   # Validation checks
@@ -339,6 +379,7 @@ jobs:
       - frontend
       - mdformat
       - test
+      - guides
       - hassfest
       - version-check
       - hacs

@@ -28,6 +28,10 @@ known_devices.yaml
 
 # mkdocs site
 site/
+.cache/
+
+# What the guide tests save next to each walkthrough
+docs/walkthroughs/*/
 
 # Node modules
 node_modules/
