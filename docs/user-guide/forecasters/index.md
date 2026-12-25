@@ -9,6 +9,7 @@ HAFO provides forecasting algorithms that transform historical entity data into 
 | [Chronos-3](chronos-3.md)               | Uses what a model from Amazon learned from many other series                      | Yes         |
 | [Regression](regression.md)             | Learns the effect of the time and of each input, and adds them up                 | Yes         |
 | [Boosted trees](boosted-trees.md)       | Asks many small questions about the time and the inputs, each correcting the last | Yes         |
+| [Similar days](similar-days.md)         | Finds the past days most like the coming one, and averages them                   | Yes         |
 | [Typical week](typical-week.md)         | Averages what usually happens at each hour, counting recent and like days most    | No          |
 | [Repeat past days](historical-shift.md) | Copies what happened some days ago                                                | No          |
 

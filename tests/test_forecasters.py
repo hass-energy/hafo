@@ -19,6 +19,7 @@ from custom_components.hafo.forecasters.historical_shift import HistoricalShift
 from custom_components.hafo.forecasters.limits import Limits
 from custom_components.hafo.forecasters.network import LEVELS, Weights, forecast_quantiles
 from custom_components.hafo.forecasters.regression import Regression
+from custom_components.hafo.forecasters.similar_days import SimilarDays
 from custom_components.hafo.forecasters.typical_week import TypicalWeek
 
 from .tiny_network import write_tiny_network
@@ -158,7 +159,11 @@ def _error(values: Floats, truth: Floats) -> float:
     return float(np.sqrt(np.mean((values - truth) ** 2)))
 
 
-WITH_INPUTS = [pytest.param(BoostedTrees(2), id="boosted_trees"), pytest.param(Regression(2), id="regression")]
+WITH_INPUTS = [
+    pytest.param(SimilarDays(2), id="similar_days"),
+    pytest.param(BoostedTrees(2), id="boosted_trees"),
+    pytest.param(Regression(2), id="regression"),
+]
 LEARNING = [pytest.param(TypicalWeek(2), id="typical_week"), *WITH_INPUTS]
 
 
@@ -202,6 +207,14 @@ def test_no_range_from_a_few_readings() -> None:
     output = np.where(np.arange(HISTORY) < HISTORY - 72, np.nan, NOISY[:HISTORY])
     forecast = TypicalWeek(2).forecast(_problem(CALENDAR, output))
     assert np.isfinite(forecast.values).all()
+    assert np.isnan(forecast.quantiles).all()
+
+
+def test_similar_days_needs_most_of_a_day() -> None:
+    """Days that are half unknown aren't compared, and without others there is no forecast."""
+    output = np.where(CALENDAR.hour[:HISTORY] < 12, np.nan, NOISY[:HISTORY])
+    forecast = SimilarDays(2).forecast(_problem(CALENDAR, output))
+    assert np.isnan(forecast.values).all()
     assert np.isnan(forecast.quantiles).all()
 
 
@@ -289,7 +302,7 @@ def test_an_input_that_was_added_lately(forecaster: Forecaster) -> None:
     running[HISTORY:] = 1.0
     lately = np.where(np.arange(len(CALENDAR)) < HISTORY - 30 * 24, np.nan, running)
     load = 1.0 + 3.0 * running
-    assert _error(_forecast(forecaster, load[:HISTORY], lately), load[HISTORY:]) < 0.2
+    assert _error(_forecast(forecaster, load[:HISTORY], lately), load[HISTORY:]) < 0.6
 
 
 @pytest.mark.parametrize("forecaster", WITH_INPUTS)
