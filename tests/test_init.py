@@ -89,7 +89,7 @@ async def test_unload(hass: HomeAssistant) -> None:
 
 async def test_an_input_drives_the_forecast(recorded_hass: HomeAssistant) -> None:
     """The forecast an input publishes is used, and an input without history is left out."""
-    warm = np.random.default_rng(0).uniform(10, 30, 60).repeat(24)
+    warm = np.random.default_rng(0).uniform(10, 30, 21).repeat(24)
     await async_add_sensor(recorded_hass, "sensor.load", warm / 10, name="Load")
     await async_add_sensor(recorded_hass, "sensor.outdoor", warm, name="Outdoor", unit="°C", kind="temperature")
     points = [
