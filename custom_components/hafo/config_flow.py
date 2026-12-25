@@ -95,8 +95,9 @@ def _with_choices(advanced: Mapping[str, Any]) -> dict[str, Any]:
     for name in (CONF_LOWEST, CONF_HIGHEST):
         value = advanced[name]
         choice = value if value in (LIMIT_AUTO, LIMIT_NONE) else LIMIT_NUMBER
-        # The form only fills in a number that is typed, so the other two are here for when they are chosen
-        limits[name] = {LIMIT_AUTO: LIMIT_AUTO, LIMIT_NONE: LIMIT_NONE, choice: value, "active_choice": choice}
+        # What each choice starts with, as the form doesn't fill in one that is chosen
+        values = {LIMIT_AUTO: LIMIT_AUTO, LIMIT_NONE: LIMIT_NONE, LIMIT_NUMBER: 0}
+        limits[name] = {**values, choice: value, "active_choice": choice}
     return {**advanced, **limits}
 
 
