@@ -7,17 +7,28 @@
         "description": "How to forecast.",
         "menu_option_descriptions": {
           "historical_shift": "Copies what happened some days ago.",
+          "regression": "Learns the effect of the time and of each input, and adds them up.",
           "typical_week": "Averages what usually happens at each hour, counting recent and like days most."
         },
-        "menu_options": { "historical_shift": "Repeat past days", "typical_week": "Typical week" }
+        "menu_options": {
+          "historical_shift": "Repeat past days",
+          "regression": "Regression",
+          "typical_week": "Typical week"
+        }
       },
       "settings": {
         "title": "Create Forecast Helper",
-        "description": "If there is no box for the outputs, reload this page, twice if needed, and start again.",
-        "data": { "forecast_days": "Forecast days", "history_days": "History days", "outputs": "Outputs" },
+        "description": "If there are no boxes for the inputs or outputs, reload this page, twice if needed, and start again.",
+        "data": {
+          "forecast_days": "Forecast days",
+          "history_days": "History days",
+          "inputs": "Inputs",
+          "outputs": "Outputs"
+        },
         "data_description": {
           "forecast_days": "How many days ahead to forecast.",
           "history_days": "How many days ago to repeat. The forecast reaches the same number of days ahead.",
+          "inputs": "What helps to explain the outputs, such as the outdoor temperature. Entities and equations work the same as for the outputs. One with a forecast attribute counts with its forecast, and others with what they usually do at each hour.",
           "outputs": "What to forecast. Type part of a name to find an entity, or write an equation of several with + - * / and parentheses, such as the house's load minus the air conditioner."
         },
         "sections": {
@@ -40,10 +51,16 @@
     "step": {
       "init": {
         "title": "Configure Forecast Helper",
-        "data": { "forecast_days": "Forecast days", "history_days": "History days", "outputs": "Outputs" },
+        "data": {
+          "forecast_days": "Forecast days",
+          "history_days": "History days",
+          "inputs": "Inputs",
+          "outputs": "Outputs"
+        },
         "data_description": {
           "forecast_days": "How many days ahead to forecast.",
           "history_days": "How many days ago to repeat. The forecast reaches the same number of days ahead.",
+          "inputs": "What helps to explain the outputs, such as the outdoor temperature. Entities and equations work the same as for the outputs. One with a forecast attribute counts with its forecast, and others with what they usually do at each hour.",
           "outputs": "What to forecast. Type part of a name to find an entity, or write an equation of several with + - * / and parentheses, such as the house's load minus the air conditioner."
         },
         "sections": {
@@ -69,7 +86,8 @@
     "incompatible_units": { "message": "The equation combines {first} with {second}, which don't go together." },
     "limits_crossed": { "message": "The lowest value has to be below the highest." },
     "no_history": { "message": "The recorder has no hourly statistics for {entity}." },
-    "no_outputs": { "message": "Add at least one output." }
+    "no_outputs": { "message": "Add at least one output." },
+    "too_little_history": { "message": "{entity} has {known} days of hourly statistics, and this needs {needed}." }
   },
   "selector": {
     "entities": {

@@ -1,6 +1,6 @@
 """Config flow for Home Assistant Forecaster integration."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from functools import partial
 from typing import Any
 
@@ -11,13 +11,13 @@ from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
-from .calendar import epoch_hour
 from .const import (
     CONF_ADVANCED,
     CONF_FORECAST_DAYS,
     CONF_FORECAST_TYPE,
     CONF_HIGHEST,
     CONF_HISTORY_DAYS,
+    CONF_INPUTS,
     CONF_LOWEST,
     CONF_OUTPUTS,
     DEFAULT_FORECAST_DAYS,
@@ -28,13 +28,12 @@ from .const import (
     LIMIT_NONE,
     LIMIT_NUMBER,
 )
-from .coordinator import create_forecaster
+from .coordinator import async_get_problems
 from .equation import with_names
 from .errors import ForecastError, Reason, async_describe
 from .forecasters import FORECASTERS
 from .forecasters.limits import Limits
 from .frontend import EquationsSelector, async_register_frontend
-from .history import async_get_history
 
 
 def _days(maximum: int) -> vol.All:
@@ -67,18 +66,19 @@ def _schema(settings: Mapping[str, Any]) -> vol.Schema:
     """Return the fields of a type of forecast, filled in with its current settings."""
     advanced = _advanced()
     shown = {**settings, CONF_ADVANCED: _with_choices(settings.get(CONF_ADVANCED, advanced.schema({})))}
-    fields: dict[str, tuple[Any, Any]] = {
-        CONF_OUTPUTS: ([], EquationsSelector({"domains": list(EQUATION_DOMAINS)})),
-        CONF_HISTORY_DAYS: (DEFAULT_HISTORY_DAYS, _days(30)),
-        CONF_FORECAST_DAYS: (DEFAULT_FORECAST_DAYS, _days(14)),
-        CONF_ADVANCED: ({}, advanced),
+    equations = EquationsSelector({"domains": list(EQUATION_DOMAINS)})
+    fields: dict[str, tuple[Callable[..., vol.Marker], Any, Any]] = {
+        CONF_INPUTS: (vol.Optional, [], equations),
+        CONF_OUTPUTS: (vol.Required, [], equations),
+        CONF_HISTORY_DAYS: (vol.Required, DEFAULT_HISTORY_DAYS, _days(30)),
+        CONF_FORECAST_DAYS: (vol.Required, DEFAULT_FORECAST_DAYS, _days(14)),
+        CONF_ADVANCED: (vol.Required, {}, advanced),
     }
-    return vol.Schema(
-        {
-            vol.Required(name, default=shown.get(name, fields[name][0])): fields[name][1]
-            for name in FORECASTERS[settings[CONF_FORECAST_TYPE]].setting_names()
-        }
-    )
+    schema: dict[vol.Marker, Any] = {}
+    for name in FORECASTERS[settings[CONF_FORECAST_TYPE]].setting_names():
+        marker, default, field = fields[name]
+        schema[marker(name, default=shown.get(name, default))] = field
+    return vol.Schema(schema)
 
 
 def _with_choices(advanced: Mapping[str, Any]) -> dict[str, Any]:
@@ -105,19 +105,20 @@ async def _async_check(hass: HomeAssistant, settings: Mapping[str, Any]) -> tupl
     """Return the form's error when the settings can't be forecast with, and the words that go with it."""
     field, error = CONF_ADVANCED, _limits_error(settings)
     if error is None:
-        field, error = CONF_OUTPUTS, await _async_outputs_error(hass, settings)
+        field, error = await _async_equations_error(hass, settings)
     if error is None:
         return {}, {"problem": ""}
     return {field: "equation"}, {"problem": await async_describe(hass, error)}
 
 
-async def _async_outputs_error(hass: HomeAssistant, settings: Mapping[str, Any]) -> ForecastError | None:
-    """Return why the outputs can't be forecast, or None when they can."""
+async def _async_equations_error(hass: HomeAssistant, settings: Mapping[str, Any]) -> tuple[str, ForecastError | None]:
+    """Return why the outputs can't be forecast from the inputs, if they can't, and which of the two that is about."""
     if not settings[CONF_OUTPUTS]:
-        return ForecastError(Reason.NO_OUTPUTS)
-    hours = create_forecaster(settings).history_hours
-    history = await async_get_history(hass, settings[CONF_OUTPUTS], epoch_hour(dt_util.utcnow()) - hours, hours)
-    return next((found for found in history.values() if isinstance(found, ForecastError)), None)
+        return CONF_OUTPUTS, ForecastError(Reason.NO_OUTPUTS)
+    _, errors = await async_get_problems(hass, settings, dt_util.utcnow())
+    for equation, error in errors.items():
+        return CONF_INPUTS if equation in settings.get(CONF_INPUTS, []) else CONF_OUTPUTS, error
+    return CONF_OUTPUTS, None
 
 
 class HafoConfigFlow(ConfigFlow, domain=DOMAIN):

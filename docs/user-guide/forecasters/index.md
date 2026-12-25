@@ -4,14 +4,17 @@ HAFO provides forecasting algorithms that transform historical entity data into 
 
 ## Available Forecasters
 
-| Forecaster                              | How it works                                                                   |
-| --------------------------------------- | ------------------------------------------------------------------------------ |
-| [Repeat past days](historical-shift.md) | Copies what happened some days ago                                             |
-| [Typical week](typical-week.md)         | Averages what usually happens at each hour, counting recent and like days most |
+| Forecaster                              | How it works                                                                   | Uses inputs |
+| --------------------------------------- | ------------------------------------------------------------------------------ | ----------- |
+| [Regression](regression.md)             | Learns the effect of the time and of each input, and adds them up              | Yes         |
+| [Typical week](typical-week.md)         | Averages what usually happens at each hour, counting recent and like days most | No          |
+| [Repeat past days](historical-shift.md) | Copies what happened some days ago                                             | No          |
 
 ## Choosing a Forecaster
 
-Choose Typical week for anything with a daily rhythm.
+Choose Regression when something with a forecast drives the output, such as the temperature.
+It did best in tests without inputs as well.
+Choose Typical week with less than two weeks of history.
 Choose Repeat past days when you want to see exactly what a forecast came from.
 
 ## How Forecasts Work

@@ -17,8 +17,8 @@ EQUATION = "sensor.load - sensor.ac"
 @pytest.fixture(autouse=True)
 async def sensors(recorded_hass: HomeAssistant) -> None:
     """Provide sensors with history, and one without."""
-    await async_add_sensor(recorded_hass, "sensor.load", [2.0] * 200, name="Load")
-    await async_add_sensor(recorded_hass, "sensor.ac", [500.0] * 200, name="AC", unit="W")
+    await async_add_sensor(recorded_hass, "sensor.load", [2.0] * 400, name="Load")
+    await async_add_sensor(recorded_hass, "sensor.ac", [500.0] * 400, name="AC", unit="W")
     await async_add_sensor(recorded_hass, "sensor.new", name="New")
 
 
@@ -52,9 +52,13 @@ async def test_create(hass: HomeAssistant) -> None:
 
 @pytest.mark.parametrize(
     ("kind", "settings"),
-    [("historical_shift", {"history_days": 1}), ("typical_week", {"forecast_days": 2})],
+    [
+        ("historical_shift", {"history_days": 1}),
+        ("typical_week", {"forecast_days": 2}),
+        ("regression", {"forecast_days": 2, "inputs": ["sensor.ac / 2"]}),
+    ],
 )
-async def test_each_type_has_its_own_settings(hass: HomeAssistant, kind: str, settings: dict[str, int]) -> None:
+async def test_each_type_has_its_own_settings(hass: HomeAssistant, kind: str, settings: dict[str, Any]) -> None:
     """A type only asks for what it uses, and forecasts with it."""
     created = await _create(hass, {"outputs": ["sensor.load"], **settings}, kind)
     await hass.async_block_till_done()
@@ -119,6 +123,27 @@ async def test_a_forecast_stays_within_its_limits(hass: HomeAssistant) -> None:
     await hass.config_entries.options.async_configure(form["flow_id"], {**values, "advanced": ADVANCED})
     await hass.async_block_till_done()
     assert {point["value"] for point in forecast()} == {-3}
+
+
+@pytest.mark.parametrize(
+    ("settings", "field", "problem"),
+    [
+        ({"inputs": ["sensor.new"]}, "inputs", "The recorder has no hourly statistics for sensor.new."),
+        (
+            {"outputs": ["sensor.recent"]},
+            "outputs",
+            "sensor.recent has 2 days of hourly statistics, and this needs 14.",
+        ),
+    ],
+)
+async def test_history_that_is_not_enough_to_learn_from(
+    hass: HomeAssistant, settings: dict[str, Any], field: str, problem: str
+) -> None:
+    """The form points at the field that has the problem."""
+    await async_add_sensor(hass, "sensor.recent", [1.0] * 50, name="Recent")
+    form = await _create(hass, {"outputs": ["sensor.load"], "forecast_days": 2, **settings}, "regression")
+    assert form["errors"] == {field: "equation"}
+    assert form["description_placeholders"] == {"problem": problem}
 
 
 async def test_the_same_forecast_twice(hass: HomeAssistant) -> None:

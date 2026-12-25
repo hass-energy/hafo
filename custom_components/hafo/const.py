@@ -6,6 +6,7 @@ DOMAIN: Final = "hafo"
 
 # Configuration keys
 CONF_FORECAST_TYPE: Final = "forecast_type"
+CONF_INPUTS: Final = "inputs"
 CONF_OUTPUTS: Final = "outputs"
 CONF_HISTORY_DAYS: Final = "history_days"
 CONF_FORECAST_DAYS: Final = "forecast_days"

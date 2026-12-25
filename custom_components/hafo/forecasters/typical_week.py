@@ -4,9 +4,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from custom_components.hafo.calendar import HOURS_PER_DAY
-
 from .base import Forecast, Forecaster, Problem
+from .features import recency
 from .quantiles import quantiles_of
 
 HALF_LIFE_DAYS = 21.0
@@ -24,11 +23,10 @@ class TypicalWeek(Forecaster):
     def _forecast(self, problem: Problem) -> Forecast:
         """Forecast the hours after the problem's history."""
         hour, weekend = problem.calendar.hour, problem.calendar.weekend
-        past = np.flatnonzero(np.isfinite(problem.output))
+        past = problem.known
         ahead = np.arange(problem.origin, len(problem.calendar))[:, None]
         likeness = np.where(weekend[ahead] == weekend[past], 1.0, OTHER_DAY_WEIGHT)
-        recency = np.exp2((past - problem.origin) / (HALF_LIFE_DAYS * HOURS_PER_DAY))
-        weight = (hour[ahead] == hour[past]) * likeness * recency
+        weight = (hour[ahead] == hour[past]) * likeness * recency(problem, past, HALF_LIFE_DAYS)
         total = weight.sum(axis=1)
         output = problem.output[past]
         values = np.divide(weight @ output, total, out=np.full(len(ahead), np.nan), where=total > 0)

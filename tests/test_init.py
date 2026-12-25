@@ -124,3 +124,46 @@ async def test_unload(hass: HomeAssistant) -> None:
     state = hass.states.get("sensor.load_forecast")
     assert state is not None
     assert state.state == "unavailable"
+
+
+async def test_an_input_drives_the_forecast(recorded_hass: HomeAssistant) -> None:
+    """The forecast an input publishes is used, and an input without history is left out."""
+    warm = np.random.default_rng(0).uniform(10, 30, 21).repeat(24)
+    await async_add_sensor(recorded_hass, "sensor.load", warm / 10, name="Load")
+    await async_add_sensor(recorded_hass, "sensor.outdoor", warm, name="Outdoor", unit="°C", kind="temperature")
+    points = [
+        {"time": (NOW + timedelta(hours=hour)).isoformat(), "value": value} for hour, value in ((-1, 25), (60, 25))
+    ]
+    recorded_hass.states.async_set("sensor.outdoor", "25", {"unit_of_measurement": "°C", "forecast": points})
+
+    entry = await async_setup_forecast(
+        recorded_hass,
+        ["sensor.load"],
+        forecast_type="regression",
+        inputs=["sensor.outdoor", "sensor.gone"],
+        forecast_days=2,
+    )
+
+    values = [point.value for point in entry.runtime_data.data["sensor.load"].forecast]
+    assert len(values) == 48
+    assert values[-12:] == pytest.approx([2.5] * 12, abs=0.2)
+
+
+async def test_an_input_that_loads_later(recorded_hass: HomeAssistant) -> None:
+    """Its forecast counts as soon as Home Assistant has started."""
+    warm = np.random.default_rng(0).uniform(10, 30, 21).repeat(24)
+    await async_add_sensor(recorded_hass, "sensor.load", warm / 10, name="Load")
+    await async_add_sensor(recorded_hass, "sensor.outdoor", warm, name="Outdoor", unit="°C", kind="temperature")
+    recorded_hass.set_state(CoreState.starting)
+    entry = await async_setup_forecast(
+        recorded_hass, ["sensor.load"], forecast_type="regression", inputs=["sensor.outdoor"], forecast_days=2
+    )
+
+    points = [{"time": (NOW + timedelta(hours=hour)).isoformat(), "value": 25} for hour in (-1, 60)]
+    recorded_hass.states.async_set("sensor.outdoor", "25", {"unit_of_measurement": "°C", "forecast": points})
+    recorded_hass.set_state(CoreState.running)
+    recorded_hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await recorded_hass.async_block_till_done(wait_background_tasks=True)
+
+    values = [point.value for point in entry.runtime_data.data["sensor.load"].forecast]
+    assert values[-12:] == pytest.approx([2.5] * 12, abs=0.2)

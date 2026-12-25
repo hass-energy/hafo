@@ -3,10 +3,14 @@
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from typing import Any, ClassVar, Final, Self
 
+import numpy as np
+from numpy.typing import NDArray
+
 from custom_components.hafo.calendar import HOURS_PER_DAY, Calendar, Floats
-from custom_components.hafo.const import CONF_ADVANCED, CONF_FORECAST_DAYS, CONF_OUTPUTS
+from custom_components.hafo.const import CONF_ADVANCED, CONF_FORECAST_DAYS, CONF_INPUTS, CONF_OUTPUTS
 
 from .limits import Limits
 
@@ -21,16 +25,23 @@ class Problem:
     Attributes:
         calendar: Local time of the past hours and then the hours to forecast.
         output: What the output was in each past hour, NaN where unknown.
+        inputs: A row for each input over the past and then the hours to forecast, NaN where unknown.
 
     """
 
     calendar: Calendar
     output: Floats
+    inputs: Floats
 
     @property
     def origin(self) -> int:
         """Return the index of the first hour to forecast."""
         return len(self.output)
+
+    @cached_property
+    def known(self) -> NDArray[np.int64]:
+        """Return the indices of the past hours the output is known in."""
+        return np.flatnonzero(np.isfinite(self.output))
 
 
 @dataclass(frozen=True)
@@ -56,7 +67,9 @@ class Forecaster(ABC):
     Attributes:
         forecast_type: Its name in the settings, and in the translations of the setup form.
         days_setting: The setting that ``days`` is.
+        uses_inputs: Whether it learns from inputs.
         lookback_days: How many past days are used.
+        min_days: How many days of readings an output needs.
         spike_reach: How many times as far from the median as ordinary readings a reading can go, before it is taken
             for a spike that would do more harm than good.
         days: How many days are forecast.
@@ -66,7 +79,9 @@ class Forecaster(ABC):
 
     forecast_type: ClassVar[str]
     days_setting: ClassVar[str] = CONF_FORECAST_DAYS
+    uses_inputs: ClassVar[bool] = False
     lookback_days: ClassVar[int]
+    min_days: ClassVar[int] = 0
     spike_reach: ClassVar[float] = 2
 
     days: int
@@ -75,7 +90,8 @@ class Forecaster(ABC):
     @classmethod
     def setting_names(cls) -> tuple[str, ...]:
         """Return the settings the setup form asks for, in the order it shows them."""
-        return CONF_OUTPUTS, cls.days_setting, CONF_ADVANCED
+        inputs = (CONF_INPUTS,) if cls.uses_inputs else ()
+        return *inputs, CONF_OUTPUTS, cls.days_setting, CONF_ADVANCED
 
     @classmethod
     def from_settings(cls, settings: Mapping[str, Any]) -> Self:
