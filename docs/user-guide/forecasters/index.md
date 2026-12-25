@@ -28,6 +28,6 @@ All forecasters in HAFO follow a similar pattern:
 1. **Data Collection**: Fetch historical data from the recorder
 2. **Transformation**: Apply the forecasting algorithm
 3. **Horizon Filling**: Extend the forecast to cover the desired time range
-4. **Output**: Provide forecast as sensor attributes
+4. **Output**: Provide the forecast and its [likely range](../likely-range.md) as sensor attributes
 
 The forecast is refreshed hourly to incorporate new data.

@@ -10,6 +10,7 @@ This guide covers everything you need to know to use HAFO effectively.
 ## Forecasters
 
 - **[Historical Shift](forecasters/historical-shift.md)** - The main forecasting algorithm
+- **[Likely range](likely-range.md)** - How far off a forecast may be
 
 ## Integration with HAEO
 

@@ -42,7 +42,7 @@ async def test_a_version_1_entry_keeps_its_sensor(recorded_hass: HomeAssistant) 
 
     assert (entry.version, entry.unique_id, dict(entry.options)) == (2, None, {})
     assert entry.data == {"forecast_type": "historical_shift", "outputs": ["sensor.load"], "history_days": 2}
-    assert [found.entity_id for found in registry.entities.values()] == [known.entity_id]
+    assert [found.entity_id for found in registry.entities.values() if not found.disabled] == [known.entity_id]
     state = recorded_hass.states.get("sensor.renamed")
     assert state is not None
     assert [point["value"] for point in state.attributes["forecast"]] == WEEK[-48:].tolist()

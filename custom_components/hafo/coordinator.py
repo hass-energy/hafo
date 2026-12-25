@@ -16,7 +16,7 @@ import numpy as np
 from .calendar import Calendar, epoch_hour, hour_time
 from .const import CONF_FORECAST_TYPE, CONF_HISTORY_DAYS, CONF_OUTPUTS, DOMAIN, FORECAST_TYPE_HISTORICAL_SHIFT
 from .errors import ForecastError, Reason
-from .forecasters import Forecaster, HistoricalShift, Problem
+from .forecasters import QUANTILES, Forecaster, HistoricalShift, Problem
 from .history import async_get_history
 
 _LOGGER = logging.getLogger(__name__)
@@ -29,10 +29,11 @@ type HafoConfigEntry = ConfigEntry[ForecastCoordinator]
 
 @dataclass(frozen=True, slots=True)
 class ForecastPoint:
-    """A single point in a forecast time series."""
+    """What to expect in one hour, and each of the forecasters' ``QUANTILES`` that is known."""
 
     time: datetime
     value: float
+    quantiles: Mapping[str, float]
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,10 +90,18 @@ class ForecastCoordinator(DataUpdateCoordinator[dict[str, ForecastResult]]):
                 errors.append(series)
                 continue
             problem = Problem(calendar, series.values)
-            values = await self.hass.async_add_executor_job(self._forecaster.forecast, problem)
+            forecast = await self.hass.async_add_executor_job(self._forecaster.forecast, problem)
             points = [
-                ForecastPoint(hour_time(epoch_hour(now) + int(hour)), float(values[hour]))
-                for hour in np.flatnonzero(np.isfinite(values))
+                ForecastPoint(
+                    hour_time(epoch_hour(now) + int(hour)),
+                    float(forecast.values[hour]),
+                    {
+                        key: float(value)
+                        for key, value in zip(QUANTILES, forecast.quantiles[:, hour], strict=True)
+                        if np.isfinite(value)
+                    },
+                )
+                for hour in np.flatnonzero(np.isfinite(forecast.values))
             ]
             if points:
                 results[output] = ForecastResult(points, series.unit, now)
