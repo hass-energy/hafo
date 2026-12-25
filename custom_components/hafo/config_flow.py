@@ -1,21 +1,25 @@
 """Config flow for Home Assistant Forecaster integration."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .const import (
+    CONF_ADVANCED,
     CONF_CONTEXT_DAYS,
     CONF_FORECAST_DAYS,
     CONF_FORECAST_TYPE,
+    CONF_HIGHEST,
     CONF_HISTORY_DAYS,
     CONF_INPUTS,
+    CONF_LOWEST,
     CONF_OUTPUTS,
     DEFAULT_CONTEXT_DAYS,
     DEFAULT_FORECAST_DAYS,
@@ -42,19 +46,32 @@ def _days(maximum: int, *, minimum: int = 1) -> vol.All:
     )
 
 
+def _advanced(names: Iterable[str]) -> section:
+    """Return the fields that most forecasts can do without, which start out hidden, with a forecaster's own first."""
+    number = selector.NumberSelector(selector.NumberSelectorConfig(step="any", mode=selector.NumberSelectorMode.BOX))
+    own: dict[str, tuple[Any, Any]] = {
+        # As much as Chronos-3 can be shown is 341 days, at four steps an hour
+        CONF_CONTEXT_DAYS: (DEFAULT_CONTEXT_DAYS, _days(341, minimum=7)),
+    }
+    fields = {vol.Required(name, default=own[name][0]): own[name][1] for name in names}
+    limits = {vol.Optional(CONF_LOWEST): number, vol.Optional(CONF_HIGHEST): number}
+    return section(vol.Schema({**fields, **limits}), {"collapsed": True})
+
+
 def _schema(settings: Mapping[str, Any]) -> vol.Schema:
     """Return the fields of a type of forecast, filled in with its current settings."""
+    forecaster = FORECASTERS[settings[CONF_FORECAST_TYPE]]
+    advanced = _advanced(forecaster.advanced_settings)
     equations = EquationsSelector({"domains": list(EQUATION_DOMAINS)})
     fields: dict[str, tuple[Callable[..., vol.Marker], Any, Any]] = {
         CONF_INPUTS: (vol.Optional, [], equations),
         CONF_OUTPUTS: (vol.Required, [], equations),
         CONF_HISTORY_DAYS: (vol.Required, DEFAULT_HISTORY_DAYS, _days(30)),
         CONF_FORECAST_DAYS: (vol.Required, DEFAULT_FORECAST_DAYS, _days(14)),
-        # As much as Chronos-3 can be shown is 341 days, at four steps an hour
-        CONF_CONTEXT_DAYS: (vol.Required, DEFAULT_CONTEXT_DAYS, _days(341, minimum=7)),
+        CONF_ADVANCED: (vol.Required, advanced.schema({}), advanced),
     }
     schema: dict[vol.Marker, Any] = {}
-    for name in FORECASTERS[settings[CONF_FORECAST_TYPE]].setting_names():
+    for name in forecaster.setting_names():
         marker, default, field = fields[name]
         schema[marker(name, default=settings.get(name, default))] = field
     return vol.Schema(schema)

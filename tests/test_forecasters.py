@@ -1,6 +1,7 @@
 """Tests for the forecasters."""
 
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -380,6 +381,20 @@ def test_chronos_after_a_spike(tiny_model: Path) -> None:
     np.testing.assert_allclose(_forecast(chronos, spike), _forecast(chronos, larger), rtol=1e-6)
     np.testing.assert_array_equal(without_spikes(event, SPIKE_REACH), event)
     np.testing.assert_array_equal(without_spikes(plain, SPIKE_REACH), plain)
+
+
+def test_chronos_with_known_limits(tiny_model: Path) -> None:
+    """A spike within what the output can really be is shown in full, and an end that isn't known is still guessed."""
+
+    def difference(**limits: float) -> float:
+        settings = {"forecast_days": 2, "advanced": {"context_days": 56, **limits}}
+        chronos = replace(Chronos3.from_settings(settings, tiny_model.parent), path=tiny_model)
+        spike, larger = LOAD[:HISTORY].copy(), LOAD[:HISTORY].copy()
+        spike[-500], larger[-500] = 250.0, 500.0
+        return _error(_forecast(chronos, spike), _forecast(chronos, larger))
+
+    assert difference(highest=1000.0) > 0.01
+    assert difference(lowest=0.0) == pytest.approx(0, abs=1e-6)
 
 
 def test_chronos_without_the_latest_readings(tiny_model: Path) -> None:
