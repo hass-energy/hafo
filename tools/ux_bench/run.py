@@ -23,6 +23,7 @@ import sys
 import time
 from typing import Any
 
+from tools.demo_home import NOW
 from tools.live_hass import PROJECT_ROOT
 
 from .tasks import TASKS, Task
@@ -37,7 +38,7 @@ You know your own home, but you have never used HAFO before. You have no documen
 You can only see and control the browser with the ./browse command, which you run with the Bash tool:
 
   ./browse look              Show the page or the open dialog. Its elements have refs, like [ref=f2e15].
-  ./browse click REF         Click on an element.
+  ./browse click REF         Click on an element. If it has no ref, give the text that it shows instead.
   ./browse type REF TEXT     Replace the text in a box.
   ./browse press KEY         Press a key, such as Enter, Escape, ArrowDown or Tab.
   ./browse reload            Reload the page.
@@ -61,6 +62,8 @@ def task_prompt(task: Task) -> str:
         f"{task.goal}\n\n"
         "Use HAFO Forecast for this, which is installed in your Home Assistant. It adds forecasts as helpers."
         " You are logged in, and looking at the page with your helpers."
+        # The model knows the real date, and would take the demo home's forecasts for old ones
+        f" It is {NOW:%A, %B %-d, %Y}, whatever date you were told before."
     )
 
 

@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 from pathlib import Path
+import re
 import sys
 import threading
 from typing import Any, override
@@ -17,7 +18,7 @@ from unittest.mock import patch
 
 from homeassistant.config_entries import SOURCE_USER
 from playwright.sync_api import Error as PlaywrightError
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Locator, Page, sync_playwright
 
 from custom_components.hafo.const import CONF_FORECAST_TYPE, DOMAIN
 from custom_components.hafo.frontend import async_register_frontend
@@ -27,6 +28,7 @@ from .tasks import TASKS, Settings, find_problems
 
 ACTION_MS = 4000
 SETTLE_MS = 700
+REF = re.compile(r"(f\d+)?e\d+")
 VIEWPORT = {"width": 1280, "height": 900}
 
 
@@ -59,8 +61,8 @@ class Session:
         match command:
             case ["look"]:
                 return ""
-            case ["click", ref]:
-                page.locator(f"aria-ref={ref}").click(timeout=ACTION_MS)
+            case ["click", *words] if words:
+                self._find(" ".join(words)).click(timeout=ACTION_MS)
             case ["type", ref, *words]:
                 page.locator(f"aria-ref={ref}").fill(" ".join(words), timeout=ACTION_MS)
             case ["press", key]:
@@ -80,6 +82,12 @@ class Session:
                 raise ValueError(msg)
         self.counts["actions"] += 1
         return "Done."
+
+    def _find(self, target: str) -> Locator:
+        """Return the element with a ref, or else the one that shows a text, as some rows have no ref."""
+        if REF.fullmatch(target):
+            return self.page.locator(f"aria-ref={target}")
+        return self.page.get_by_text(target).filter(visible=True).last
 
     def _look(self) -> str:
         """Describe the dialog that is open, or else the page, as a screen reader would."""
