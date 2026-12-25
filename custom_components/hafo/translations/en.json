@@ -24,12 +24,14 @@
         "title": "Create Forecast Helper",
         "description": "If there are no boxes for the inputs or outputs, reload this page, twice if needed, and start again.",
         "data": {
+          "context_days": "Days of history",
           "forecast_days": "Forecast days",
           "history_days": "History days",
           "inputs": "Inputs",
           "outputs": "Outputs"
         },
         "data_description": {
+          "context_days": "How many past days the model is shown. It can only learn a pattern that it has seen about four times, so 56 days is enough for one that repeats every two weeks. Twice the days take about twice as long.",
           "forecast_days": "How many days ahead to forecast.",
           "history_days": "How many days ago to repeat. The forecast reaches the same number of days ahead.",
           "inputs": "What helps to explain the outputs, such as the outdoor temperature. Entities and equations work the same as for the outputs. One with a forecast attribute counts with its forecast, and others with what they usually do at each hour.",
@@ -45,12 +47,14 @@
       "init": {
         "title": "Configure Forecast Helper",
         "data": {
+          "context_days": "Days of history",
           "forecast_days": "Forecast days",
           "history_days": "History days",
           "inputs": "Inputs",
           "outputs": "Outputs"
         },
         "data_description": {
+          "context_days": "How many past days the model is shown. It can only learn a pattern that it has seen about four times, so 56 days is enough for one that repeats every two weeks. Twice the days take about twice as long.",
           "forecast_days": "How many days ahead to forecast.",
           "history_days": "How many days ago to repeat. The forecast reaches the same number of days ahead.",
           "inputs": "What helps to explain the outputs, such as the outdoor temperature. Entities and equations work the same as for the outputs. One with a forecast attribute counts with its forecast, and others with what they usually do at each hour.",
