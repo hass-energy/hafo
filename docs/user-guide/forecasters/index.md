@@ -6,15 +6,17 @@ HAFO provides forecasting algorithms that transform historical entity data into 
 
 | Forecaster                              | How it works                                                                   | Uses inputs |
 | --------------------------------------- | ------------------------------------------------------------------------------ | ----------- |
+| [Chronos-3](chronos-3.md)               | Uses what a model from Amazon learned from many other series                   | Yes         |
 | [Regression](regression.md)             | Learns the effect of the time and of each input, and adds them up              | Yes         |
 | [Typical week](typical-week.md)         | Averages what usually happens at each hour, counting recent and like days most | No          |
 | [Repeat past days](historical-shift.md) | Copies what happened some days ago                                             | No          |
 
 ## Choosing a Forecaster
 
-Choose Regression when something with a forecast drives the output, such as the temperature.
-It did best in tests without inputs as well.
-Choose Typical week with less than two weeks of history.
+Choose Chronos-3 for the most accurate forecast on most sensors.
+It downloads 93 MB once.
+Choose Regression to do without the download, or for the least work for Home Assistant.
+Choose Typical week with less than two weeks of history and no download.
 Choose Repeat past days when you want to see exactly what a forecast came from.
 
 ## How Forecasts Work

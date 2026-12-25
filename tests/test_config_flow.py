@@ -7,7 +7,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 import pytest
 
+from custom_components.hafo.config_flow import FIELDS
 from custom_components.hafo.const import DOMAIN
+from custom_components.hafo.coordinator import create_forecaster
 
 from .recorder import async_add_sensor, async_setup_forecast
 
@@ -104,6 +106,17 @@ async def test_history_that_is_not_enough_to_learn_from(
     form = await _create(hass, {"outputs": ["sensor.load"], "forecast_days": 2, **settings}, "regression")
     assert form["errors"] == {field: "equation"}
     assert form["description_placeholders"] == {"problem": problem}
+
+
+@pytest.mark.parametrize("kind", FIELDS)
+async def test_every_type_can_be_chosen(hass: HomeAssistant, kind: str) -> None:
+    """What the form asks for is what the forecaster needs."""
+    menu = _shown(await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER}))
+    assert menu["menu_options"] == list(FIELDS)
+    form = _shown(await hass.config_entries.flow.async_configure(menu["flow_id"], {"next_step_id": kind}))
+    settings = form["data_schema"]({})
+    assert set(settings) == set(FIELDS[kind])
+    assert create_forecaster(hass, {"forecast_type": kind, **settings}).horizon > 0
 
 
 async def test_the_same_forecast_twice(hass: HomeAssistant) -> None:

@@ -19,6 +19,7 @@ from .const import (
     DEFAULT_HISTORY_DAYS,
     DOMAIN,
     EQUATION_DOMAINS,
+    FORECAST_TYPE_CHRONOS_3,
     FORECAST_TYPE_HISTORICAL_SHIFT,
     FORECAST_TYPE_REGRESSION,
     FORECAST_TYPE_TYPICAL_WEEK,
@@ -46,6 +47,7 @@ FIELDS = {
     FORECAST_TYPE_HISTORICAL_SHIFT: (CONF_OUTPUTS, CONF_HISTORY_DAYS),
     FORECAST_TYPE_TYPICAL_WEEK: (CONF_OUTPUTS, CONF_FORECAST_DAYS),
     FORECAST_TYPE_REGRESSION: (CONF_INPUTS, CONF_OUTPUTS, CONF_FORECAST_DAYS),
+    FORECAST_TYPE_CHRONOS_3: (CONF_INPUTS, CONF_OUTPUTS, CONF_FORECAST_DAYS),
 }
 
 
@@ -111,6 +113,11 @@ class HafoConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_regression(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Add up the effects of the time and the inputs."""
         self._type = FORECAST_TYPE_REGRESSION
+        return await self.async_step_settings()
+
+    async def async_step_chronos_3(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Use what a network learned from many other series."""
+        self._type = FORECAST_TYPE_CHRONOS_3
         return await self.async_step_settings()
 
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

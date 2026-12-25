@@ -35,6 +35,11 @@ Its source is in `frontend/hafo-selectors/`, and is built into `custom_component
 
 Reads the `forecast` attribute of entities, as the future values of inputs.
 
+### Model (`model.py`)
+
+Downloads the file that Chronos-3 forecasts with.
+The network itself is in `forecasters/network.py` and needs only NumPy.
+
 ### Coordinator (`coordinator.py`)
 
 Reads the history of every output and runs the forecaster on it.
@@ -47,7 +52,7 @@ A forecaster turns the past hours of an output, and the past and future of its i
 It works on arrays of hourly values and knows nothing of the recorder, so it can be tested on its own.
 It also gives the 10%, 50% and 90% points of what is likely.
 Those of `HistoricalShift` and `Regression` come from `quantiles_from_errors()`, which any forecaster that can also forecast the past can use.
-Those of `TypicalWeek` are the quantiles of the hours it averages.
+Those of `TypicalWeek` are the quantiles of the hours it averages, and `Chronos3` forecasts them itself.
 `create_forecaster()` in `coordinator.py` returns the one a helper is set up with.
 
 ### Sensor (`sensor.py`)

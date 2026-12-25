@@ -94,6 +94,11 @@ Best for anything with a daily rhythm.
 Learns the effect of the time of day and of inputs such as the outdoor temperature, and adds them up.
 Best when something with a forecast drives the output.
 
+### Chronos-3
+
+Uses what a model from Amazon has learned from many thousands of other series.
+The most accurate on most sensors, and downloads 93 MB once.
+
 _More forecasting engines coming soon!_
 
 ## 🎯 How It Works

@@ -17,8 +17,9 @@ from . import const
 from .calendar import HOURS_PER_DAY, Calendar, epoch_hour, hour_time
 from .const import CONF_FORECAST_DAYS, CONF_FORECAST_TYPE, CONF_HISTORY_DAYS, CONF_INPUTS, CONF_OUTPUTS, DOMAIN
 from .errors import ForecastError, Reason
-from .forecasters import QUANTILES, Forecaster, HistoricalShift, Problem, Regression, TypicalWeek, input_row
+from .forecasters import QUANTILES, Chronos3, Forecaster, HistoricalShift, Problem, Regression, TypicalWeek, input_row
 from .history import Series, async_get_history
+from .model import async_ensure_model, model_path
 from .published import published_forecast
 
 _LOGGER = logging.getLogger(__name__)
@@ -47,7 +48,7 @@ class ForecastResult:
     generated_at: datetime
 
 
-def create_forecaster(settings: Mapping[str, Any]) -> Forecaster:
+def create_forecaster(hass: HomeAssistant, settings: Mapping[str, Any]) -> Forecaster:
     """Return the forecaster a forecast's settings ask for."""
     match settings[CONF_FORECAST_TYPE]:
         case const.FORECAST_TYPE_HISTORICAL_SHIFT:
@@ -56,6 +57,8 @@ def create_forecaster(settings: Mapping[str, Any]) -> Forecaster:
             return TypicalWeek(settings[CONF_FORECAST_DAYS])
         case const.FORECAST_TYPE_REGRESSION:
             return Regression(settings[CONF_FORECAST_DAYS])
+        case const.FORECAST_TYPE_CHRONOS_3:
+            return Chronos3(settings[CONF_FORECAST_DAYS], model_path(hass))
         case unknown:
             msg = f"Unknown forecast type: {unknown}"
             raise ValueError(msg)
@@ -65,7 +68,7 @@ async def async_get_problems(
     hass: HomeAssistant, settings: Mapping[str, Any], now: datetime
 ) -> tuple[dict[str, tuple[Problem, str | None]], dict[str, ForecastError]]:
     """Return the forecast to make of each output with its unit, and why the other outputs and inputs can't be used."""
-    forecaster = create_forecaster(settings)
+    forecaster = create_forecaster(hass, settings)
     hours, current = forecaster.history_hours, epoch_hour(now)
     outputs, inputs = settings[CONF_OUTPUTS], settings.get(CONF_INPUTS, [])
     history = await async_get_history(hass, [*outputs, *inputs], current - hours, hours)
@@ -103,7 +106,7 @@ class ForecastCoordinator(DataUpdateCoordinator[dict[str, ForecastResult]]):
         super().__init__(hass, _LOGGER, config_entry=entry, name=f"{DOMAIN}_{entry.title}")
         self.settings: Mapping[str, Any] = {**entry.data, **entry.options}
         self.outputs: list[str] = self.settings[CONF_OUTPUTS]
-        self._forecaster = create_forecaster(self.settings)
+        self._forecaster = create_forecaster(hass, self.settings)
 
     async def async_start(self) -> None:
         """Make the first forecast, then a new one each hour until the entry unloads."""
@@ -117,6 +120,11 @@ class ForecastCoordinator(DataUpdateCoordinator[dict[str, ForecastResult]]):
 
     async def _async_update_data(self) -> dict[str, ForecastResult]:
         """Forecast each output from its history."""
+        if self.settings[CONF_FORECAST_TYPE] == const.FORECAST_TYPE_CHRONOS_3:
+            try:
+                await async_ensure_model(self.hass)
+            except ForecastError as error:
+                raise _update_failed(error) from error
         now = dt_util.now()
         problems, errors = await async_get_problems(self.hass, self.settings, now)
         results: dict[str, ForecastResult] = {}
@@ -140,11 +148,16 @@ class ForecastCoordinator(DataUpdateCoordinator[dict[str, ForecastResult]]):
                 errors[output] = ForecastError(Reason.NO_HISTORY, entity=output)
         if not results:
             error = errors[self.outputs[0]]
-            raise UpdateFailed(
-                translation_domain=DOMAIN,
-                translation_key=error.translation_key,
-                translation_placeholders=error.translation_placeholders,
-            ) from error
+            raise _update_failed(error) from error
         for equation, error in errors.items():
             _LOGGER.warning("%s leaves out %s: %s", self.name, equation, error)
         return results
+
+
+def _update_failed(error: ForecastError) -> UpdateFailed:
+    """Return a failure to update for the same reason as an error."""
+    return UpdateFailed(
+        translation_domain=DOMAIN,
+        translation_key=error.translation_key,
+        translation_placeholders=error.translation_placeholders,
+    )
