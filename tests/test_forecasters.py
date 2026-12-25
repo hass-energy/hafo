@@ -234,6 +234,16 @@ def test_learns_how_an_input_drives_the_output(forecaster: Forecaster) -> None:
 
 
 @pytest.mark.parametrize("forecaster", WITH_INPUTS)
+def test_an_input_that_was_added_lately(forecaster: Forecaster) -> None:
+    """The hours before it had readings aren't taken for hours in which it was on."""
+    running = np.repeat(np.random.default_rng(1).random(len(CALENDAR) // 24) < 0.3, 24).astype(np.float64)
+    running[HISTORY:] = 1.0
+    lately = np.where(np.arange(len(CALENDAR)) < HISTORY - 30 * 24, np.nan, running)
+    load = 1.0 + 3.0 * running
+    assert _error(_forecast(forecaster, load[:HISTORY], lately), load[HISTORY:]) < 0.2
+
+
+@pytest.mark.parametrize("forecaster", WITH_INPUTS)
 @pytest.mark.parametrize(("scale", "offset"), [(1000.0, -5000.0), (1e-3, 0.0)])
 def test_the_unit_makes_no_difference(forecaster: Forecaster, scale: float, offset: float) -> None:
     """Watts instead of kilowatts and Fahrenheit instead of Celsius give the same forecast."""

@@ -62,10 +62,10 @@ def _features(problem: Problem) -> list[Floats]:
 
 
 def _into_bins(row: Floats, known: NDArray[np.int64]) -> Bins:
-    """Return which of ``BINS`` ranges, with as many past hours each, every hour is in. Unknown ones are in the last."""
+    """Return which range each hour is in, with as many past hours in each. The last of ``BINS`` is for unknown ones."""
     seen = row[known][np.isfinite(row[known])]
     edges = np.unique(np.quantile(seen, np.linspace(0, 1, BINS)[1:-1])) if len(seen) else np.empty(0)
-    return np.searchsorted(edges, row, side="right")
+    return np.where(np.isfinite(row), np.searchsorted(edges, row, side="right"), BINS - 1)
 
 
 def _tree(bins: Bins, known: NDArray[np.int64], error: Floats, weights: Floats) -> Floats:
