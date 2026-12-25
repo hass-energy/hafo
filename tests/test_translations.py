@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-from custom_components.hafo.config_flow import FIELDS
 from custom_components.hafo.equation import Fault
 from custom_components.hafo.errors import Reason
+from custom_components.hafo.forecasters import FORECASTERS
 
 ROOT = Path(__file__).parent.parent
 ENGLISH: dict[str, Any] = json.loads((ROOT / "custom_components/hafo/translations/en.json").read_text())
@@ -17,10 +17,12 @@ def test_every_error_has_a_message() -> None:
     assert {*Fault, *Reason} == set(ENGLISH["exceptions"])
 
 
-def test_every_type_of_forecast_is_described() -> None:
-    """The menu names and explains each one."""
-    menu = ENGLISH["config"]["step"]["user"]
-    assert set(menu["menu_options"]) == set(menu["menu_option_descriptions"]) == set(FIELDS)
+def test_every_forecaster_has_words() -> None:
+    """Each can be chosen by a name, with a line about it, and all of its settings are explained."""
+    menu, form = (ENGLISH["config"]["step"][step] for step in ("user", "settings"))
+    assert set(FORECASTERS) == set(menu["menu_options"]) == set(menu["menu_option_descriptions"])
+    settings = {name for forecaster in FORECASTERS.values() for name in forecaster.setting_names()}
+    assert settings == set(form["data"]) == set(form["data_description"])
 
 
 def test_the_form_elements_use_the_same_words() -> None:

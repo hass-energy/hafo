@@ -4,7 +4,8 @@ from datetime import timedelta
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import entity_registry as er
 import numpy as np
 import pytest
@@ -57,17 +58,40 @@ async def test_setup_is_tried_again_without_history(recorded_hass: HomeAssistant
     assert "sensor.load" in entry.reason
 
 
-async def test_a_new_forecast_is_made_every_hour(recorded_hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
-    """The forecast moves on once the last hour's statistics are in."""
+@pytest.mark.parametrize("time_zone", ["Europe/Amsterdam", "Asia/Kolkata"])
+async def test_a_new_forecast_is_made_every_hour(
+    recorded_hass: HomeAssistant, freezer: FrozenDateTimeFactory, time_zone: str
+) -> None:
+    """The forecast moves on once the last hour's statistics are in, also where local hours start at half past."""
+    await recorded_hass.config.async_set_time_zone(time_zone)
     await async_add_sensor(recorded_hass, "sensor.load", WEEK, name="Load")
     entry = await async_setup_forecast(recorded_hass, ["sensor.load"])
     first = entry.runtime_data.data["sensor.load"].forecast
 
-    freezer.move_to((NOW + timedelta(hours=1)).replace(minute=1, second=0))
-    async_fire_time_changed(recorded_hass)
-    await recorded_hass.async_block_till_done(wait_background_tasks=True)
+    for time in (NOW.replace(minute=59), NOW.replace(minute=1) + timedelta(hours=1)):
+        freezer.move_to(time)
+        async_fire_time_changed(recorded_hass)
+        await recorded_hass.async_block_till_done(wait_background_tasks=True)
 
     assert entry.runtime_data.data["sensor.load"].forecast == first[1:]
+
+
+async def test_sensors_that_load_later(recorded_hass: HomeAssistant) -> None:
+    """What a forecast takes from its entities is right as soon as Home Assistant has started."""
+    await async_add_sensor(recorded_hass, "sensor.load", WEEK, name="Load")
+    recorded_hass.states.async_remove("sensor.load")
+    recorded_hass.set_state(CoreState.starting)
+    await async_setup_forecast(recorded_hass, ["sensor.load"])
+    (entity_id,) = recorded_hass.states.async_entity_ids("sensor")
+
+    await async_add_sensor(recorded_hass, "sensor.load", name="Load")
+    recorded_hass.set_state(CoreState.running)
+    recorded_hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await recorded_hass.async_block_till_done(wait_background_tasks=True)
+
+    state = recorded_hass.states.get(entity_id)
+    assert state is not None
+    assert (state.name, state.attributes["device_class"]) == ("Load Forecast", "power")
 
 
 async def test_an_entry_of_a_later_minor_version(recorded_hass: HomeAssistant) -> None:
@@ -117,4 +141,24 @@ async def test_an_input_drives_the_forecast(recorded_hass: HomeAssistant) -> Non
 
     values = [point.value for point in entry.runtime_data.data["sensor.load"].forecast]
     assert len(values) == 48
+    assert values[-12:] == pytest.approx([2.5] * 12, abs=0.2)
+
+
+async def test_an_input_that_loads_later(recorded_hass: HomeAssistant) -> None:
+    """Its forecast counts as soon as Home Assistant has started."""
+    warm = np.random.default_rng(0).uniform(10, 30, 21).repeat(24)
+    await async_add_sensor(recorded_hass, "sensor.load", warm / 10, name="Load")
+    await async_add_sensor(recorded_hass, "sensor.outdoor", warm, name="Outdoor", unit="°C", kind="temperature")
+    recorded_hass.set_state(CoreState.starting)
+    entry = await async_setup_forecast(
+        recorded_hass, ["sensor.load"], forecast_type="regression", inputs=["sensor.outdoor"], forecast_days=2
+    )
+
+    points = [{"time": (NOW + timedelta(hours=hour)).isoformat(), "value": 25} for hour in (-1, 60)]
+    recorded_hass.states.async_set("sensor.outdoor", "25", {"unit_of_measurement": "°C", "forecast": points})
+    recorded_hass.set_state(CoreState.running)
+    recorded_hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await recorded_hass.async_block_till_done(wait_background_tasks=True)
+
+    values = [point.value for point in entry.runtime_data.data["sensor.load"].forecast]
     assert values[-12:] == pytest.approx([2.5] * 12, abs=0.2)

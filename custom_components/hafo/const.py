@@ -11,13 +11,6 @@ CONF_OUTPUTS: Final = "outputs"
 CONF_HISTORY_DAYS: Final = "history_days"
 CONF_FORECAST_DAYS: Final = "forecast_days"
 
-# Forecast types
-FORECAST_TYPE_HISTORICAL_SHIFT: Final = "historical_shift"
-FORECAST_TYPE_TYPICAL_WEEK: Final = "typical_week"
-FORECAST_TYPE_REGRESSION: Final = "regression"
-FORECAST_TYPE_CHRONOS_3: Final = "chronos_3"
-FORECAST_TYPE_BOOSTED_TREES: Final = "boosted_trees"
-
 # Default values
 DEFAULT_HISTORY_DAYS: Final = 7
 DEFAULT_FORECAST_DAYS: Final = 3

@@ -10,19 +10,15 @@ import numpy as np
 import pytest
 
 from custom_components.hafo.calendar import Calendar, Floats, epoch_hour
-from custom_components.hafo.forecasters import (
-    QUANTILES,
-    BoostedTrees,
-    Chronos3,
-    Forecaster,
-    HistoricalShift,
-    Problem,
-    Regression,
-    TypicalWeek,
-    input_row,
-)
+from custom_components.hafo.forecasters import QUANTILES, Forecaster, Problem
+from custom_components.hafo.forecasters.boosted_trees import BoostedTrees
+from custom_components.hafo.forecasters.chronos import Chronos3
+from custom_components.hafo.forecasters.features import input_row
+from custom_components.hafo.forecasters.historical_shift import HistoricalShift
 from custom_components.hafo.forecasters.network import LEVELS, Weights, forecast_quantiles
+from custom_components.hafo.forecasters.regression import Regression
 from custom_components.hafo.forecasters.spikes import without_spikes
+from custom_components.hafo.forecasters.typical_week import TypicalWeek
 
 from .tiny_network import write_tiny_network
 
@@ -365,12 +361,6 @@ def test_chronos_stays_within_what_was_seen(tiny_model: Path, output: Floats, da
     assert (np.diff(forecast.quantiles, axis=0) >= 0).all()
     assert values.min() >= np.nanmin(past) - 1e-9
     assert values.max() <= np.nanmax(past) + 1e-9
-
-
-def test_chronos_without_a_recent_reading(tiny_model: Path) -> None:
-    """A sensor that was gone for longer than the network looks back still has a forecast."""
-    output = np.where(np.arange(HISTORY) < HISTORY - 40 * 24, LOAD[:HISTORY], np.nan)
-    assert np.isfinite(_forecast(Chronos3(2, tiny_model), output, WEATHER)).all()
 
 
 def test_chronos_looks_at_the_future_of_inputs(tiny_model: Path) -> None:

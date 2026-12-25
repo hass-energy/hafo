@@ -24,7 +24,7 @@ The [likely range](../likely-range.md) comes from how far off what was learned i
 An input helps when its future is known better than the output's, such as the outdoor temperature.
 HAFO finds its future values in one of two ways:
 
-- **From a forecast**: an entity with a `forecast` attribute, which is a list of points with a `time` and a `value`. HAFO's own forecast sensors have one, so one forecast can be an input of another. An equation needs one from each of its entities.
+- **From a forecast**: an entity with a `forecast` attribute, which is a list of points with a `time` and a `value`. HAFO's own forecast sensors have one, so one forecast can be an input of another. Its values are joined by straight lines, or each holds until the next when the entity's `interpolation_mode` is `previous`. An equation needs one from each of its entities.
 - **From its usual pattern**: the average of its last few days at the same hour. HAFO then learns how much that pattern says about the output, which is often little.
 
 Weather entities provide their forecast in another way, which HAFO doesn't read yet.

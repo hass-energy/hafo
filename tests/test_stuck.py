@@ -45,6 +45,16 @@ def test_a_long_repeat_is_left_out(series: Floats, stuck_at: float) -> None:
     np.testing.assert_array_equal(cleaned[~beside], series[~beside])
 
 
+def _air_conditioner(days: int, *, skipped: float) -> Floats:
+    """Return the power of an air conditioner that is used on most of some days, and then off."""
+    random = np.random.default_rng(0)
+    power = np.zeros(LENGTH)
+    for day in np.flatnonzero(random.random(days) >= skipped):
+        start = day * 24 + random.integers(11, 15)
+        power[start : start + random.integers(3, 9)] = random.uniform(0.5, 2.5)
+    return power
+
+
 @pytest.mark.parametrize(
     "series",
     [
@@ -53,6 +63,8 @@ def test_a_long_repeat_is_left_out(series: Floats, stuck_at: float) -> None:
         pytest.param(_rain(), id="still-for-weeks"),
         pytest.param((np.arange(LENGTH) // 100 % 2).astype(np.float64), id="on-and-off-for-days"),
         pytest.param(np.where(np.arange(LENGTH) % 1000 == 0, 1.0, 0.0), id="hardly-ever-moves"),
+        pytest.param(_air_conditioner(100, skipped=0.2), id="off-for-a-season"),
+        pytest.param(_air_conditioner(80, skipped=0.0), id="off-for-a-season-after-daily-use"),
         pytest.param(np.full(LENGTH, 5.0), id="constant"),
         pytest.param(np.full(LENGTH, np.nan), id="unknown"),
     ],

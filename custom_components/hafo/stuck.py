@@ -13,6 +13,8 @@ MIN_DAYS = 120
 MIN_RUNS = 30
 # Being still for this many times longer than normal, and for at least a day, means the readings are stuck
 STUCK_RATIO = 3
+# A device that is off for longer than this is not needed for a season, as a fault would have been noticed
+SEASON_DAYS = 45
 
 
 def without_stuck_readings(values: Floats) -> Floats:
@@ -22,6 +24,11 @@ def without_stuck_readings(values: Floats) -> Floats:
     repeating the last value, day and night. Learning from that would teach an
     engine that solar panels work in the dark. A sensor that is often still,
     such as a rain gauge, is judged by how still it usually is.
+
+    A device that is off for a season stands still as well, at the value it
+    always rests at. That is kept when it was often off for a day or more
+    before, and when it takes longer than faults do. Solar panels rest every
+    night, but never for a day.
     """
     known = np.flatnonzero(np.isfinite(values))
     if len(known) < MIN_DAYS * HOURS_PER_DAY:
@@ -34,6 +41,12 @@ def without_stuck_readings(values: Floats) -> Floats:
         return values
     normal = np.sort(lengths)[-1 - LONGER_TIMES]
     stuck = (lengths >= HOURS_PER_DAY) & (lengths > STUCK_RATIO * normal)
+    if stuck.any():
+        at = readings[edges[:-1]]
+        resting, times = np.unique(at[lengths > 1], return_counts=True)
+        if times.max() > LONGER_TIMES:
+            rests = np.isclose(at, resting[times.argmax()], rtol=1e-9, atol=0.0)
+            stuck &= ~rests | ((normal < HOURS_PER_DAY) & (lengths <= SEASON_DAYS * HOURS_PER_DAY))
     cleaned = values.copy()
     cleaned[known[np.repeat(stuck, lengths)]] = np.nan
     return cleaned
