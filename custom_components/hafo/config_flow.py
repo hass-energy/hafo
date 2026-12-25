@@ -6,15 +6,19 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .calendar import epoch_hour
 from .const import (
+    CONF_ADVANCED,
     CONF_FORECAST_DAYS,
     CONF_FORECAST_TYPE,
+    CONF_HIGHEST,
     CONF_HISTORY_DAYS,
+    CONF_LOWEST,
     CONF_OUTPUTS,
     DEFAULT_FORECAST_DAYS,
     DEFAULT_HISTORY_DAYS,
@@ -26,7 +30,7 @@ from .equation import with_names
 from .errors import ForecastError, Reason, async_describe
 from .forecasters import FORECASTERS
 from .frontend import EquationsSelector, async_register_frontend
-from .history import async_get_history
+from .history import Limits, async_get_history
 
 
 def _days(maximum: int) -> vol.All:
@@ -41,12 +45,21 @@ def _days(maximum: int) -> vol.All:
     )
 
 
+def _advanced() -> section:
+    """Return the fields that most forecasts can do without, which start out hidden."""
+    number = selector.NumberSelector(selector.NumberSelectorConfig(step="any", mode=selector.NumberSelectorMode.BOX))
+    return section(
+        vol.Schema({vol.Optional(CONF_LOWEST): number, vol.Optional(CONF_HIGHEST): number}), {"collapsed": True}
+    )
+
+
 def _schema(settings: Mapping[str, Any]) -> vol.Schema:
     """Return the fields of a type of forecast, filled in with its current settings."""
     fields: dict[str, tuple[Any, Any]] = {
         CONF_OUTPUTS: ([], EquationsSelector({"domains": list(EQUATION_DOMAINS)})),
         CONF_HISTORY_DAYS: (DEFAULT_HISTORY_DAYS, _days(30)),
         CONF_FORECAST_DAYS: (DEFAULT_FORECAST_DAYS, _days(14)),
+        CONF_ADVANCED: ({}, _advanced()),
     }
     return vol.Schema(
         {
@@ -60,8 +73,9 @@ async def _async_problem(hass: HomeAssistant, settings: Mapping[str, Any]) -> st
     """Return why settings can't be forecast with in words, or None when they can."""
     if not settings[CONF_OUTPUTS]:
         return await async_describe(hass, ForecastError(Reason.NO_OUTPUTS))
-    hours = create_forecaster(settings).history_hours
-    history = await async_get_history(hass, settings[CONF_OUTPUTS], epoch_hour(dt_util.utcnow()) - hours, hours)
+    hours, outputs = create_forecaster(settings).history_hours, settings[CONF_OUTPUTS]
+    limits = dict.fromkeys(outputs, Limits.from_settings(settings))
+    history = await async_get_history(hass, outputs, epoch_hour(dt_util.utcnow()) - hours, hours, limits)
     for result in history.values():
         if isinstance(result, ForecastError):
             return await async_describe(hass, result)

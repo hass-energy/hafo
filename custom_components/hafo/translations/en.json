@@ -19,6 +19,16 @@
           "forecast_days": "How many days ahead to forecast.",
           "history_days": "How many days ago to repeat. The forecast reaches the same number of days ahead.",
           "outputs": "What to forecast. Type part of a name to find an entity, or write an equation of several with + - * / and parentheses, such as the house's load minus the air conditioner."
+        },
+        "sections": {
+          "advanced": {
+            "data": { "highest": "Highest real value", "lowest": "Lowest real value" },
+            "data_description": {
+              "highest": "Readings above this are faults, and are left out. In the unit of the outputs. Leave it empty if you don't know.",
+              "lowest": "Readings below this are faults, and are left out. In the unit of the outputs. Leave it empty if you don't know."
+            },
+            "name": "Advanced"
+          }
         }
       }
     },
@@ -34,6 +44,16 @@
           "forecast_days": "How many days ahead to forecast.",
           "history_days": "How many days ago to repeat. The forecast reaches the same number of days ahead.",
           "outputs": "What to forecast. Type part of a name to find an entity, or write an equation of several with + - * / and parentheses, such as the house's load minus the air conditioner."
+        },
+        "sections": {
+          "advanced": {
+            "data": { "highest": "Highest real value", "lowest": "Lowest real value" },
+            "data_description": {
+              "highest": "Readings above this are faults, and are left out. In the unit of the outputs. Leave it empty if you don't know.",
+              "lowest": "Readings below this are faults, and are left out. In the unit of the outputs. Leave it empty if you don't know."
+            },
+            "name": "Advanced"
+          }
         }
       }
     },
@@ -46,7 +66,10 @@
     "equation_unfinished": { "message": "The equation isn't finished." },
     "incompatible_units": { "message": "The equation combines {first} with {second}, which don't go together." },
     "no_history": { "message": "The recorder has no hourly statistics for {entity}." },
-    "no_outputs": { "message": "Add at least one output." }
+    "no_outputs": { "message": "Add at least one output." },
+    "outside_limits": {
+      "message": "Every reading of {entity} is outside the lowest and highest real values, which are in the advanced settings."
+    }
   },
   "selector": {
     "entities": {
