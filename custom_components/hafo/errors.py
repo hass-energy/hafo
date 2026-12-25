@@ -19,6 +19,7 @@ class Reason(StrEnum):
     DOWNLOADING = "downloading"
     DOWNLOAD_FAILED = "download_failed"
     INCOMPATIBLE_UNITS = "incompatible_units"
+    OUTSIDE_LIMITS = "outside_limits"
 
 
 class ForecastError(HomeAssistantError):

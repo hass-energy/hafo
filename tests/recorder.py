@@ -54,7 +54,7 @@ async def async_add_sensor(
 
 async def async_setup_forecast(hass: HomeAssistant, outputs: list[str], **settings: Any) -> MockConfigEntry:
     """Set up a forecast that repeats past days."""
-    data = {"forecast_type": "historical_shift", "outputs": outputs, "history_days": 7, **settings}
+    data = {"forecast_type": "historical_shift", "outputs": outputs, "history_days": 7, "advanced": {}, **settings}
     entry = MockConfigEntry(domain=DOMAIN, title="Forecast", version=2, data=data)
     entry.add_to_hass(hass)
     await hass.config_entries.async_setup(entry.entry_id)

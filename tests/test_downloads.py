@@ -24,7 +24,7 @@ from .recorder import async_add_sensor, async_setup_forecast
 from .tiny_network import write_tiny_network
 
 URL = MODEL.url
-SETTINGS = {"forecast_type": "chronos_3", "forecast_days": 2, "context_days": 28, "inputs": []}
+SETTINGS = {"forecast_type": "chronos_3", "forecast_days": 2, "advanced": {"context_days": 28}, "inputs": []}
 
 
 def _path(hass: HomeAssistant) -> Path:
