@@ -18,6 +18,7 @@ CONF_HIGHEST: Final = "highest"
 # What a limit can be other than a number
 LIMIT_AUTO: Final = "auto"
 LIMIT_NONE: Final = "none"
+LIMIT_NUMBER: Final = "number"
 
 # Default values
 DEFAULT_HISTORY_DAYS: Final = 7
