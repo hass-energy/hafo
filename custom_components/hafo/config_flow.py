@@ -24,13 +24,16 @@ from .const import (
     DEFAULT_HISTORY_DAYS,
     DOMAIN,
     EQUATION_DOMAINS,
+    LIMIT_AUTO,
+    LIMIT_NONE,
 )
 from .coordinator import create_forecaster
 from .equation import with_names
 from .errors import ForecastError, Reason, async_describe
 from .forecasters import FORECASTERS
+from .forecasters.limits import Limits
 from .frontend import EquationsSelector, async_register_frontend
-from .history import Limits, async_get_history
+from .history import async_get_history
 
 
 def _days(maximum: int) -> vol.All:
@@ -47,19 +50,26 @@ def _days(maximum: int) -> vol.All:
 
 def _advanced() -> section:
     """Return the fields that most forecasts can do without, which start out hidden."""
-    number = selector.NumberSelector(selector.NumberSelectorConfig(step="any", mode=selector.NumberSelectorMode.BOX))
-    return section(
-        vol.Schema({vol.Optional(CONF_LOWEST): number, vol.Optional(CONF_HIGHEST): number}), {"collapsed": True}
+    limit = selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=[LIMIT_AUTO, LIMIT_NONE],
+            custom_value=True,
+            mode=selector.SelectSelectorMode.DROPDOWN,
+            translation_key="limit",
+        )
     )
+    limits = {vol.Required(name, default=LIMIT_AUTO): limit for name in (CONF_LOWEST, CONF_HIGHEST)}
+    return section(vol.Schema(limits), {"collapsed": True})
 
 
 def _schema(settings: Mapping[str, Any]) -> vol.Schema:
     """Return the fields of a type of forecast, filled in with its current settings."""
+    advanced = _advanced()
     fields: dict[str, tuple[Any, Any]] = {
         CONF_OUTPUTS: ([], EquationsSelector({"domains": list(EQUATION_DOMAINS)})),
         CONF_HISTORY_DAYS: (DEFAULT_HISTORY_DAYS, _days(30)),
         CONF_FORECAST_DAYS: (DEFAULT_FORECAST_DAYS, _days(14)),
-        CONF_ADVANCED: ({}, _advanced()),
+        CONF_ADVANCED: (advanced.schema({}), advanced),
     }
     return vol.Schema(
         {
@@ -69,17 +79,34 @@ def _schema(settings: Mapping[str, Any]) -> vol.Schema:
     )
 
 
-async def _async_problem(hass: HomeAssistant, settings: Mapping[str, Any]) -> str | None:
-    """Return why settings can't be forecast with in words, or None when they can."""
-    if not settings[CONF_OUTPUTS]:
-        return await async_describe(hass, ForecastError(Reason.NO_OUTPUTS))
-    hours, outputs = create_forecaster(settings).history_hours, settings[CONF_OUTPUTS]
-    limits = dict.fromkeys(outputs, Limits.from_settings(settings))
-    history = await async_get_history(hass, outputs, epoch_hour(dt_util.utcnow()) - hours, hours, limits)
-    for result in history.values():
-        if isinstance(result, ForecastError):
-            return await async_describe(hass, result)
+def _limits_error(settings: Mapping[str, Any]) -> ForecastError | None:
+    """Return why the lowest and highest can't be used, or None when they can."""
+    try:
+        limits = Limits.from_settings(settings)
+    except ValueError:
+        return ForecastError(Reason.LIMIT_NOT_A_NUMBER)
+    if limits.lowest is not None and limits.highest is not None and limits.lowest >= limits.highest:
+        return ForecastError(Reason.LIMITS_CROSSED)
     return None
+
+
+async def _async_check(hass: HomeAssistant, settings: Mapping[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
+    """Return the form's error when the settings can't be forecast with, and the words that go with it."""
+    field, error = CONF_ADVANCED, _limits_error(settings)
+    if error is None:
+        field, error = CONF_OUTPUTS, await _async_outputs_error(hass, settings)
+    if error is None:
+        return {}, {"problem": ""}
+    return {field: "equation"}, {"problem": await async_describe(hass, error)}
+
+
+async def _async_outputs_error(hass: HomeAssistant, settings: Mapping[str, Any]) -> ForecastError | None:
+    """Return why the outputs can't be forecast, or None when they can."""
+    if not settings[CONF_OUTPUTS]:
+        return ForecastError(Reason.NO_OUTPUTS)
+    hours = create_forecaster(settings).history_hours
+    history = await async_get_history(hass, settings[CONF_OUTPUTS], epoch_hour(dt_util.utcnow()) - hours, hours)
+    return next((found for found in history.values() if isinstance(found, ForecastError)), None)
 
 
 class HafoConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -112,10 +139,11 @@ class HafoConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Choose what to forecast."""
         settings = {CONF_FORECAST_TYPE: self._type, **(user_input or {})}
-        problem: str | None = None
+        errors: dict[str, str] = {}
+        placeholders = {"problem": ""}
         if user_input is not None:
-            problem = await _async_problem(self.hass, settings)
-            if problem is None:
+            errors, placeholders = await _async_check(self.hass, settings)
+            if not errors:
                 if any({**entry.data, **entry.options} == settings for entry in self._async_current_entries()):
                     return self.async_abort(reason="already_configured")
                 title = ", ".join(with_names(self.hass, output) for output in settings[CONF_OUTPUTS])
@@ -123,8 +151,8 @@ class HafoConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="settings",
             data_schema=_schema(settings),
-            errors={CONF_OUTPUTS: "equation"} if problem else {},
-            description_placeholders={"problem": problem or ""},
+            errors=errors,
+            description_placeholders=placeholders,
         )
 
 
@@ -135,14 +163,15 @@ class HafoOptionsFlow(OptionsFlow):
         """Change everything about a forecast."""
         await async_register_frontend(self.hass)
         settings = {**self.config_entry.data, **self.config_entry.options, **(user_input or {})}
-        problem: str | None = None
+        errors: dict[str, str] = {}
+        placeholders = {"problem": ""}
         if user_input is not None:
-            problem = await _async_problem(self.hass, settings)
-            if problem is None:
+            errors, placeholders = await _async_check(self.hass, settings)
+            if not errors:
                 return self.async_create_entry(data=user_input)
         return self.async_show_form(
             step_id="init",
             data_schema=_schema(settings),
-            errors={CONF_OUTPUTS: "equation"} if problem else {},
-            description_placeholders={"problem": problem or ""},
+            errors=errors,
+            description_placeholders=placeholders,
         )

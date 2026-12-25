@@ -16,7 +16,8 @@ class Reason(StrEnum):
     NO_OUTPUTS = "no_outputs"
     NO_HISTORY = "no_history"
     INCOMPATIBLE_UNITS = "incompatible_units"
-    OUTSIDE_LIMITS = "outside_limits"
+    LIMIT_NOT_A_NUMBER = "limit_not_a_number"
+    LIMITS_CROSSED = "limits_crossed"
 
 
 class ForecastError(HomeAssistantError):

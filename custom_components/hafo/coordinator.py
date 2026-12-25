@@ -18,7 +18,7 @@ from .calendar import Calendar, epoch_hour, hour_time
 from .const import CONF_FORECAST_TYPE, CONF_OUTPUTS, DOMAIN
 from .errors import ForecastError, Reason
 from .forecasters import FORECASTERS, QUANTILES, Forecaster, Problem
-from .history import Limits, async_get_history
+from .history import async_get_history
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -86,8 +86,7 @@ class ForecastCoordinator(DataUpdateCoordinator[dict[str, ForecastResult]]):
         now = dt_util.now()
         hours = self._forecaster.history_hours
         start = epoch_hour(now) - hours
-        limits = dict.fromkeys(self.outputs, Limits.from_settings(self.settings))
-        history = await async_get_history(self.hass, self.outputs, start, hours, limits)
+        history = await async_get_history(self.hass, self.outputs, start, hours)
         calendar = Calendar.build(start, hours + self._forecaster.horizon)
 
         results: dict[str, ForecastResult] = {}

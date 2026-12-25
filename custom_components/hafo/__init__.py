@@ -4,7 +4,16 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
-from .const import CONF_ADVANCED, CONF_FORECAST_TYPE, CONF_HISTORY_DAYS, CONF_OUTPUTS, DEFAULT_HISTORY_DAYS
+from .const import (
+    CONF_ADVANCED,
+    CONF_FORECAST_TYPE,
+    CONF_HIGHEST,
+    CONF_HISTORY_DAYS,
+    CONF_LOWEST,
+    CONF_OUTPUTS,
+    DEFAULT_HISTORY_DAYS,
+    LIMIT_AUTO,
+)
 from .coordinator import ForecastCoordinator, HafoConfigEntry
 from .frontend import async_register_frontend
 
@@ -49,7 +58,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: HafoConfigEntry) -> bo
                 CONF_FORECAST_TYPE: settings[CONF_FORECAST_TYPE],
                 CONF_OUTPUTS: [source],
                 CONF_HISTORY_DAYS: int(settings.get(CONF_HISTORY_DAYS, DEFAULT_HISTORY_DAYS)),
-                CONF_ADVANCED: {},
+                CONF_ADVANCED: {CONF_LOWEST: LIMIT_AUTO, CONF_HIGHEST: LIMIT_AUTO},
             },
             options={},
             unique_id=None,
