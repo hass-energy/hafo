@@ -56,9 +56,7 @@
       "already_configured": "A forecast helper with the same settings already exists",
       "reload_page": "This page has to be reloaded once before it can show HAFO's form. Reload it, and start again."
     },
-    "create_entry": {
-      "default": "There is a new sensor with the forecast of each output. Two more for each show how low (10%) and how high (90%) it may turn out, and are disabled until you need them."
-    }
+    "create_entry": { "default": "There is a new sensor with the forecast of each output." }
   },
   "options": {
     "step": {
