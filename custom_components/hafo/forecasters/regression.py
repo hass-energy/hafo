@@ -6,12 +6,11 @@ import numpy as np
 
 from custom_components.hafo.calendar import HOURS_PER_DAY, Floats
 
-from .base import Forecast, Problem
+from .base import Forecast, Forecaster, Problem
 from .features import continue_from_latest, recency, rolling_mean, usual_at_hour, usual_level
 from .quantiles import quantiles_from_errors
 from .spikes import without_spikes
 
-LOOKBACK_DAYS = 365
 HALF_LIFE_DAYS = 60.0
 # Keeps effects small that the history says little about
 PENALTY = 10.0
@@ -22,21 +21,13 @@ MIN_INPUT_HOURS = 72
 
 
 @dataclass(frozen=True)
-class Regression:
+class Regression(Forecaster):
     """A penalized linear fit, counting recent hours most."""
 
-    days: int
-    min_days: int = 14
-
-    @property
-    def history_hours(self) -> int:
-        """Return how many past hours are used."""
-        return LOOKBACK_DAYS * HOURS_PER_DAY
-
-    @property
-    def horizon(self) -> int:
-        """Return how many hours are forecast."""
-        return self.days * HOURS_PER_DAY
+    forecast_type = "regression"
+    uses_inputs = True
+    lookback_days = 365
+    min_days = 14
 
     def forecast(self, problem: Problem) -> Forecast:
         """Forecast the hours after the problem's history."""

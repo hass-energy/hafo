@@ -4,35 +4,22 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from custom_components.hafo.calendar import HOURS_PER_DAY
-
-from .base import Forecast, Problem
+from .base import Forecast, Forecaster, Problem
 from .features import recency
 from .quantiles import quantiles_of
 from .spikes import without_spikes
 
-LOOKBACK_DAYS = 180
 HALF_LIFE_DAYS = 21.0
 # How much an hour on a weekday says about a weekend, and the other way around
 OTHER_DAY_WEIGHT = 0.3
 
 
 @dataclass(frozen=True)
-class TypicalWeek:
+class TypicalWeek(Forecaster):
     """Forecast each hour as the average at that time of day, counting recent and like days most."""
 
-    days: int
-    min_days: int = 0
-
-    @property
-    def history_hours(self) -> int:
-        """Return how many past hours are used."""
-        return LOOKBACK_DAYS * HOURS_PER_DAY
-
-    @property
-    def horizon(self) -> int:
-        """Return how many hours are forecast."""
-        return self.days * HOURS_PER_DAY
+    forecast_type = "typical_week"
+    lookback_days = 180
 
     def forecast(self, problem: Problem) -> Forecast:
         """Forecast the hours after the problem's history."""
