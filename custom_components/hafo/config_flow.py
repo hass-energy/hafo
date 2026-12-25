@@ -112,7 +112,8 @@ class HafoConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             problem = await _async_problem(self.hass, settings)
             if problem is None:
-                self._async_abort_entries_match(settings)
+                if any({**entry.data, **entry.options} == settings for entry in self._async_current_entries()):
+                    return self.async_abort(reason="already_configured")
                 title = ", ".join(with_names(self.hass, output) for output in settings[CONF_OUTPUTS])
                 return self.async_create_entry(title=title, data=settings)
         return self.async_show_form(

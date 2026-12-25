@@ -112,3 +112,16 @@ async def test_change(hass: HomeAssistant) -> None:
         "sensor.new",
         "sensor.load_ac_forecast",
     ]
+
+
+async def test_the_former_settings_of_a_changed_forecast(hass: HomeAssistant) -> None:
+    """They can be used again, and its current ones can't."""
+    entry = await async_setup_forecast(hass, ["sensor.load"])
+    form = _shown(await hass.config_entries.options.async_init(entry.entry_id))
+    await hass.config_entries.options.async_configure(form["flow_id"], {"outputs": ["sensor.ac"], "history_days": 7})
+    await hass.async_block_till_done()
+
+    again = await _create(hass, {"outputs": ["sensor.ac"], "history_days": 7})
+    assert (again["type"], again["reason"]) == (FlowResultType.ABORT, "already_configured")
+    former = await _create(hass, {"outputs": ["sensor.load"], "history_days": 7})
+    assert former["type"] is FlowResultType.CREATE_ENTRY
