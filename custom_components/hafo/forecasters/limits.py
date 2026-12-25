@@ -26,7 +26,7 @@ class Limits:
 
     @classmethod
     def from_settings(cls, settings: Mapping[str, Any]) -> Self:
-        """Return the limits in a forecast's settings. Raises ValueError for one that isn't a number."""
+        """Return the limits in a forecast's settings."""
         advanced = settings[CONF_ADVANCED]
         return cls(_limit(advanced[CONF_LOWEST], -math.inf), _limit(advanced[CONF_HIGHEST], math.inf))
 
@@ -60,12 +60,10 @@ class Limits:
         )
 
 
-def _limit(setting: str, unlimited: float) -> float | None:
+def _limit(setting: str | float, unlimited: float) -> float | None:
     """Return a limit from its setting."""
     if setting == LIMIT_AUTO:
         return None
     if setting == LIMIT_NONE:
         return unlimited
-    if not math.isfinite(value := float(setting)):
-        raise ValueError(setting)
-    return value
+    return float(setting)
