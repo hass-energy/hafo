@@ -19,7 +19,6 @@ class Reason(StrEnum):
     DOWNLOADING = "downloading"
     DOWNLOAD_FAILED = "download_failed"
     INCOMPATIBLE_UNITS = "incompatible_units"
-    LIMIT_NOT_A_NUMBER = "limit_not_a_number"
     LIMITS_CROSSED = "limits_crossed"
 
 

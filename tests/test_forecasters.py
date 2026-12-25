@@ -218,11 +218,11 @@ def test_one_huge_reading_barely_changes_a_forecast(forecaster: Forecaster) -> N
     [
         pytest.param("auto", "auto", [-1, 5], id="automatic"),
         pytest.param("none", "none", [-500, 250], id="none"),
-        pytest.param("0", "auto", [0, 5], id="lowest"),
-        pytest.param("none", "20.5", [-500, 20.5], id="highest"),
+        pytest.param(0, "auto", [0, 5], id="lowest"),
+        pytest.param("none", 20.5, [-500, 20.5], id="highest"),
     ],
 )
-def test_limits_of_what_is_learned_from(lowest: str, highest: str, expected: list[float]) -> None:
+def test_limits_of_what_is_learned_from(lowest: str | float, highest: str | float, expected: list[float]) -> None:
     """Each end is a number, worked out from the readings, or not limited."""
     output = np.tile([1.0, 2.0, 3.0], 500)
     output[[10, 20]] = -500, 250
@@ -442,8 +442,8 @@ def test_chronos_after_a_spike(tiny_model: Path) -> None:
     np.testing.assert_array_equal(Limits().clip_readings(plain, Chronos3.spike_reach), plain)
 
 
-@pytest.mark.parametrize(("highest", "shown"), [("auto", False), ("100", False), ("1000", True), ("none", True)])
-def test_chronos_with_a_limit(tiny_model: Path, highest: str, *, shown: bool) -> None:
+@pytest.mark.parametrize(("highest", "shown"), [("auto", False), (100.0, False), (1000.0, True), ("none", True)])
+def test_chronos_with_a_limit(tiny_model: Path, highest: str | float, *, shown: bool) -> None:
     """How large a spike is only matters up to where it is cut down."""
     settings = {
         "forecast_days": 2,
