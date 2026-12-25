@@ -48,20 +48,20 @@ def bundle_url(bundle: Path) -> str:
     return f"/{DOMAIN}_static/{hashlib.sha256(bundle.read_bytes()).hexdigest()[:12]}/{bundle.name}"
 
 
-async def async_register_frontend(hass: HomeAssistant) -> None:
-    """Load hafo's form elements into the frontend.
+async def async_register_frontend(hass: HomeAssistant) -> bool:
+    """Load hafo's form elements into the frontend, and return whether open pages have to be reloaded for them.
 
     The setup form calls this as well as a forecast does, as the first
     forecast's form is shown before any forecast has been set up.
     """
     if hass.data.get(_REGISTERED):
-        return
+        return False
     hass.data[_REGISTERED] = True
 
     # Home Assistant can run without a web server, as it does in tests
     http = getattr(hass, "http", None)
     if http is None:
-        return
+        return False
     url = await hass.async_add_executor_job(bundle_url, BUNDLE)
     await http.async_register_static_paths([StaticPathConfig(url, str(BUNDLE), cache_headers=True)])
 
@@ -69,3 +69,4 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
         add_extra_js_url(hass, url)
 
     async_when_setup(hass, FRONTEND_DOMAIN, add_bundle)
+    return True

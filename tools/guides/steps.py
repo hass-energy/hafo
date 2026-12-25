@@ -42,16 +42,13 @@ class Steps:
         return self.capture.page
 
     def start(self) -> None:
-        """Open Home Assistant, with HAFO's form elements loaded.
-
-        They come with the first form, and a page only picks them up when it is
-        loaded. Everything after the walkthrough's first form is as it always is.
-        """
+        """Open Home Assistant, past the reload that HAFO asks for the first time."""
         self.page.goto(self.live.url)
         self.page.locator("ha-sidebar").wait_for()
         with self.capture.paused():
             self._open_helpers()
-            self._choose_forecaster(next(iter(_STEPS["user"]["menu_options"])))
+            self._choose_integration()
+            self._dialog.get_by_text(_ENGLISH["config"]["abort"]["reload_page"]).wait_for()
         self.page.goto(self.live.url)
         self.page.locator("ha-sidebar").wait_for()
 
@@ -114,9 +111,12 @@ class Steps:
         self.capture.click(self.page.get_by_role("tab", name="Helpers"), "Open the helpers")
         self.page.wait_for_url("**/config/helpers")
 
-    def _choose_forecaster(self, forecaster: str) -> None:
+    def _choose_integration(self) -> None:
         self.capture.click(self.page.get_by_role("button", name="Create helper"), "Create a helper")
         self.capture.click(self._dialog.get_by_role("option", name=_NAME), f"Choose {_NAME}")
+
+    def _choose_forecaster(self, forecaster: str) -> None:
+        self._choose_integration()
         name = _STEPS["user"]["menu_options"][forecaster]
         self.capture.click(self._dialog.get_by_text(name, exact=True), f"Choose {name}")
         self._button("Submit").wait_for()

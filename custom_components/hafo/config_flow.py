@@ -148,7 +148,8 @@ class HafoConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:  # noqa: ARG002
         """Choose how to forecast."""
-        await async_register_frontend(self.hass)
+        if await async_register_frontend(self.hass):
+            return self.async_abort(reason="reload_page")
         return self.async_show_menu(step_id="user", menu_options=list(FORECASTERS))
 
     async def _async_choose(self, forecast_type: str, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
