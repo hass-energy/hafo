@@ -39,7 +39,7 @@ HAFO can be installed via HACS (recommended) or manually.
 
 HAFO requires:
 
-- Home Assistant 2025.12.2 or newer
+- Home Assistant 2026.1.1 or newer
 - The Recorder integration (enabled by default)
 - Historical statistics for the entities you want to forecast
 
