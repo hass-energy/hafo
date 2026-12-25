@@ -362,6 +362,12 @@ def test_chronos_stays_within_what_was_seen(tiny_model: Path, output: Floats, da
     assert values.max() <= np.nanmax(past) + 1e-9
 
 
+def test_chronos_without_the_latest_readings(tiny_model: Path) -> None:
+    """A sensor that went silent ten days ago still has a forecast, from the readings before that."""
+    output = np.where(np.arange(HISTORY) < HISTORY - 10 * 24, LOAD[:HISTORY], np.nan)
+    assert np.isfinite(_forecast(Chronos3(2, tiny_model), output, WEATHER)).all()
+
+
 def test_chronos_looks_at_the_future_of_inputs(tiny_model: Path) -> None:
     """A warmer forecast makes a difference."""
     warmer = np.where(np.arange(len(WEATHER)) < HISTORY, WEATHER, WEATHER + 5)
