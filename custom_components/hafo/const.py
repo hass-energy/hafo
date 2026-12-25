@@ -15,6 +15,10 @@ CONF_ADVANCED: Final = "advanced"
 CONF_LOWEST: Final = "lowest"
 CONF_HIGHEST: Final = "highest"
 
+# What a limit can be other than a number
+LIMIT_AUTO: Final = "auto"
+LIMIT_NONE: Final = "none"
+
 # Default values
 DEFAULT_HISTORY_DAYS: Final = 7
 DEFAULT_FORECAST_DAYS: Final = 3

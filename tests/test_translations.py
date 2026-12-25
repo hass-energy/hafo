@@ -37,4 +37,4 @@ def test_both_forms_use_the_same_words() -> None:
 def test_the_form_elements_use_the_same_words() -> None:
     """The elements carry their own copy of their strings, for when translations haven't loaded."""
     strings = json.loads((ROOT / "frontend/hafo-selectors/strings.json").read_text())
-    assert ENGLISH["selector"] == strings
+    assert {name: ENGLISH["selector"][name] for name in strings} == strings

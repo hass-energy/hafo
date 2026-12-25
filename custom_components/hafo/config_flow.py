@@ -26,11 +26,14 @@ from .const import (
     DEFAULT_HISTORY_DAYS,
     DOMAIN,
     EQUATION_DOMAINS,
+    LIMIT_AUTO,
+    LIMIT_NONE,
 )
 from .coordinator import async_get_problems
 from .equation import with_names
 from .errors import ForecastError, Reason, async_describe
 from .forecasters import FORECASTERS
+from .forecasters.limits import Limits
 from .frontend import EquationsSelector, async_register_frontend
 
 
@@ -48,13 +51,20 @@ def _days(maximum: int, *, minimum: int = 1) -> vol.All:
 
 def _advanced(names: Iterable[str]) -> section:
     """Return the fields that most forecasts can do without, which start out hidden, with a forecaster's own first."""
-    number = selector.NumberSelector(selector.NumberSelectorConfig(step="any", mode=selector.NumberSelectorMode.BOX))
     own: dict[str, tuple[Any, Any]] = {
         # As much as Chronos-3 can be shown is 341 days, at four steps an hour
         CONF_CONTEXT_DAYS: (DEFAULT_CONTEXT_DAYS, _days(341, minimum=7)),
     }
+    limit = selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=[LIMIT_AUTO, LIMIT_NONE],
+            custom_value=True,
+            mode=selector.SelectSelectorMode.DROPDOWN,
+            translation_key="limit",
+        )
+    )
     fields = {vol.Required(name, default=own[name][0]): own[name][1] for name in names}
-    limits = {vol.Optional(CONF_LOWEST): number, vol.Optional(CONF_HIGHEST): number}
+    limits = {vol.Required(name, default=LIMIT_AUTO): limit for name in (CONF_LOWEST, CONF_HIGHEST)}
     return section(vol.Schema({**fields, **limits}), {"collapsed": True})
 
 
@@ -77,17 +87,35 @@ def _schema(settings: Mapping[str, Any]) -> vol.Schema:
     return vol.Schema(schema)
 
 
+def _limits_error(settings: Mapping[str, Any]) -> ForecastError | None:
+    """Return why the lowest and highest can't be used, or None when they can."""
+    try:
+        limits = Limits.from_settings(settings)
+    except ValueError:
+        return ForecastError(Reason.LIMIT_NOT_A_NUMBER)
+    if limits.lowest is not None and limits.highest is not None and limits.lowest >= limits.highest:
+        return ForecastError(Reason.LIMITS_CROSSED)
+    return None
+
+
 async def _async_check(hass: HomeAssistant, settings: Mapping[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
     """Return the form's error when the settings can't be forecast with, and the words that go with it."""
-    if not settings[CONF_OUTPUTS]:
-        errors = {"": ForecastError(Reason.NO_OUTPUTS)}
-    else:
-        _, errors = await async_get_problems(hass, settings, dt_util.utcnow())
-    if not errors:
+    field, error = CONF_ADVANCED, _limits_error(settings)
+    if error is None:
+        field, error = await _async_equations_error(hass, settings)
+    if error is None:
         return {}, {"problem": ""}
-    equation, error = next(iter(errors.items()))
-    field = CONF_INPUTS if equation in settings.get(CONF_INPUTS, []) else CONF_OUTPUTS
     return {field: "equation"}, {"problem": await async_describe(hass, error)}
+
+
+async def _async_equations_error(hass: HomeAssistant, settings: Mapping[str, Any]) -> tuple[str, ForecastError | None]:
+    """Return why the outputs can't be forecast from the inputs, if they can't, and which of the two that is about."""
+    if not settings[CONF_OUTPUTS]:
+        return CONF_OUTPUTS, ForecastError(Reason.NO_OUTPUTS)
+    _, errors = await async_get_problems(hass, settings, dt_util.utcnow())
+    for equation, error in errors.items():
+        return CONF_INPUTS if equation in settings.get(CONF_INPUTS, []) else CONF_OUTPUTS, error
+    return CONF_OUTPUTS, None
 
 
 class HafoConfigFlow(ConfigFlow, domain=DOMAIN):

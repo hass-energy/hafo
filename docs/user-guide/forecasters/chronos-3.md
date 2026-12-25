@@ -14,9 +14,8 @@ Nothing is trained on your computer.
 The model forecasts how likely each outcome is, not only the average.
 That is where the [likely range](../likely-range.md) comes from.
 
-Extreme spikes, such as a price that jumps to a hundred times its usual level for an hour, are cut down first, as they could be faults.
-If you set the highest real value in the [advanced settings](../configuration.md#advanced), the model is shown every reading up to it in full, and the ones above it are left out.
-The lowest works the same way.
+Extreme spikes, such as a price that jumps to a hundred times its usual level for an hour, are cut down first.
+The [advanced settings](../configuration.md#advanced) change that.
 
 Its inputs work the same way as those of [Regression](regression.md), and are optional too.
 
@@ -77,11 +76,11 @@ Expect it to take a few seconds on a small one such as a Raspberry Pi.
 
 These are in the **Advanced** section:
 
-| Setting            | Description                                     | Default |
-| ------------------ | ----------------------------------------------- | ------- |
-| Days of history    | How many past days the model is shown, 7 to 341 | 56      |
-| Lowest real value  | Readings below this are left out                | None    |
-| Highest real value | Readings above this are left out                | None    |
+| Setting         | Description                                     | Default   |
+| --------------- | ----------------------------------------------- | --------- |
+| Days of history | How many past days the model is shown, 7 to 341 | 56        |
+| Lowest value    | The least the outputs can be                    | Automatic |
+| Highest value   | The most the outputs can be                     | Automatic |
 
 An output needs three days of hourly statistics within the days of history.
 
