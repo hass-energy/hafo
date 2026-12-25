@@ -1,6 +1,6 @@
 """Add up the effects of the time of day, recent use and each input."""
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -9,7 +9,6 @@ from custom_components.hafo.calendar import HOURS_PER_DAY, Floats
 from .base import Forecast, Forecaster, Problem
 from .features import continue_from_latest, recency, rolling_mean, usual_at_hour, usual_level
 from .quantiles import quantiles_from_errors
-from .spikes import without_spikes
 
 HALF_LIFE_DAYS = 60.0
 # Keeps effects small that the history says little about
@@ -29,9 +28,8 @@ class Regression(Forecaster):
     lookback_days = 365
     min_days = 14
 
-    def forecast(self, problem: Problem) -> Forecast:
+    def _forecast(self, problem: Problem) -> Forecast:
         """Forecast the hours after the problem's history."""
-        problem = replace(problem, output=without_spikes(problem.output))
         known, output = problem.known, problem.output[problem.known]
         # Everything is brought to a scale of about one, for the penalty to mean the same in any unit
         mean, spread = output.mean(), output.std() or 1.0
