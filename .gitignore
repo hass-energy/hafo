@@ -35,3 +35,6 @@ docs/walkthroughs/*/
 
 # Node modules
 node_modules/
+
+# What the usability benchmark saves
+.ux-bench/
