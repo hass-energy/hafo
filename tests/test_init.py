@@ -13,7 +13,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 
 from custom_components.hafo.const import DOMAIN
 
-from .recorder import NOW, async_add_sensor, async_setup_forecast
+from .recorder import ADVANCED, NOW, async_add_sensor, async_setup_forecast
 
 WEEK = np.arange(7 * 24, dtype=np.float64)
 
@@ -42,7 +42,12 @@ async def test_a_version_1_entry_keeps_its_sensor(recorded_hass: HomeAssistant) 
     await recorded_hass.async_block_till_done()
 
     assert (entry.version, entry.unique_id, dict(entry.options)) == (2, None, {})
-    assert entry.data == {"forecast_type": "historical_shift", "outputs": ["sensor.load"], "history_days": 2}
+    assert entry.data == {
+        "forecast_type": "historical_shift",
+        "outputs": ["sensor.load"],
+        "history_days": 2,
+        "advanced": ADVANCED,
+    }
     assert [found.entity_id for found in registry.entities.values()] == [known.entity_id]
     state = recorded_hass.states.get("sensor.renamed")
     assert state is not None
@@ -97,7 +102,7 @@ async def test_sensors_that_load_later(recorded_hass: HomeAssistant) -> None:
 async def test_an_entry_of_a_later_minor_version(recorded_hass: HomeAssistant) -> None:
     """Going back to an earlier version of hafo leaves an entry it can still read as it is."""
     await async_add_sensor(recorded_hass, "sensor.load", WEEK, name="Load")
-    data = {"forecast_type": "historical_shift", "outputs": ["sensor.load"], "history_days": 7}
+    data = {"forecast_type": "historical_shift", "outputs": ["sensor.load"], "history_days": 7, "advanced": ADVANCED}
     entry = MockConfigEntry(domain=DOMAIN, version=2, minor_version=2, data=data)
     entry.add_to_hass(recorded_hass)
     assert await recorded_hass.config_entries.async_setup(entry.entry_id)

@@ -10,6 +10,10 @@ Two things decide how much a past hour counts:
 - **Age**: an hour counts half as much for every three weeks since.
 - **Kind of day**: weekdays count for a third as much toward a weekend, and the other way around.
 
+Rare spikes, such as a price that jumps to a hundred times its usual level for an hour, are cut down first.
+Otherwise they would raise the forecast for weeks.
+The [advanced settings](../configuration.md#advanced) change what counts as a spike.
+
 The [likely range](../likely-range.md) comes from how spread out those past hours are, counted the same way.
 
 ## When to use

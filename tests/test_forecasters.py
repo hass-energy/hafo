@@ -1,6 +1,7 @@
 """Tests for the forecasters."""
 
 from collections.abc import Iterator
+from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -9,8 +10,9 @@ import numpy as np
 import pytest
 
 from custom_components.hafo.calendar import Calendar, Floats, epoch_hour
-from custom_components.hafo.forecasters import QUANTILES, Forecaster, Problem
+from custom_components.hafo.forecasters import QUANTILES, Forecast, Forecaster, Problem
 from custom_components.hafo.forecasters.historical_shift import HistoricalShift
+from custom_components.hafo.forecasters.limits import Limits
 from custom_components.hafo.forecasters.typical_week import TypicalWeek
 
 SYDNEY = ZoneInfo("Australia/Sydney")
@@ -177,3 +179,71 @@ def test_no_range_from_a_few_readings(forecaster: Forecaster) -> None:
     forecast = forecaster.forecast(Problem(CALENDAR, output))
     assert np.isfinite(forecast.values).all()
     assert np.isnan(forecast.quantiles).all()
+
+
+@pytest.mark.parametrize("forecaster", LEARNING)
+def test_one_huge_reading_barely_changes_a_forecast(forecaster: Forecaster) -> None:
+    """A price that once jumped to a hundred times its usual level isn't expected to again."""
+    spiked = LOAD[:HISTORY].copy()
+    spiked[-30:-28] = 250.0
+    assert _error(_forecast(forecaster, spiked), LOAD[HISTORY:]) < 0.3
+
+
+@pytest.mark.parametrize(
+    ("lowest", "highest", "expected"),
+    [
+        pytest.param("auto", "auto", [-1, 5], id="automatic"),
+        pytest.param("none", "none", [-500, 250], id="none"),
+        pytest.param(0, "auto", [0, 5], id="lowest"),
+        pytest.param("none", 20.5, [-500, 20.5], id="highest"),
+    ],
+)
+def test_limits_of_what_is_learned_from(lowest: str | float, highest: str | float, expected: list[float]) -> None:
+    """Each end is a number, worked out from the readings, or not limited."""
+    output = np.tile([1.0, 2.0, 3.0], 500)
+    output[[10, 20]] = -500, 250
+    limits = Limits.from_settings({"advanced": {"lowest": lowest, "highest": highest}})
+    clipped = limits.clip_readings(output, 3)
+    assert clipped[[10, 20]].tolist() == expected
+    np.testing.assert_array_equal(np.delete(clipped, [10, 20]), np.delete(output, [10, 20]))
+
+
+@dataclass(frozen=True)
+class _Overshooting(Forecaster):
+    """Forecast far below and above anything that was seen."""
+
+    lookback_days = 28
+
+    def _forecast(self, problem: Problem) -> Forecast:
+        values = np.where(np.arange(self.horizon) % 2, 100.0, -100.0) + 0 * problem.output[0]
+        return Forecast(values, np.vstack([values] * 3))
+
+
+@pytest.mark.parametrize(
+    ("limits", "expected"),
+    [(Limits(), (-100, 100)), (Limits(0), (0, 100)), (Limits(-np.inf, 1.5), (-100, 1.5)), (Limits(0, 1.5), (0, 1.5))],
+)
+def test_a_forecast_within_limits(limits: Limits, expected: tuple[float, float]) -> None:
+    """Neither the forecast nor its range goes past a limit that was set."""
+    found = _Overshooting(2, limits=limits).forecast(Problem(CALENDAR, NOISY[:HISTORY]))
+    for values in (found.values, found.quantiles):
+        assert (values.min(), values.max()) == expected
+
+
+def test_repeated_spikes_are_kept() -> None:
+    """The output did that then, and nothing says it can't again."""
+    spiked = LOAD[:HISTORY].copy()
+    spiked[-30] = 250.0
+    assert _forecast(HistoricalShift(2), spiked).max() == 250
+
+
+def test_what_rarely_happens_is_not_a_spike_when_nothing_else_does() -> None:
+    """A pump that runs for one hour in 200 is all there is to see of it."""
+    running = (np.arange(HISTORY) % 200 == 0).astype(np.float64)
+    np.testing.assert_array_equal(Limits().clip_readings(running, 2), running)
+
+
+def test_no_readings_have_no_spikes() -> None:
+    """An output that is still unknown stays that way."""
+    unknown = np.full(HISTORY, np.nan)
+    np.testing.assert_array_equal(Limits().clip_readings(unknown, 2), unknown)

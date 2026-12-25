@@ -9,7 +9,7 @@ import pytest
 
 from custom_components.hafo.const import DOMAIN
 
-from .recorder import async_add_sensor, async_setup_forecast
+from .recorder import ADVANCED, async_add_sensor, async_setup_forecast
 
 EQUATION = "sensor.load - sensor.ac"
 
@@ -46,6 +46,7 @@ async def test_create(hass: HomeAssistant) -> None:
         "forecast_type": "historical_shift",
         "outputs": ["sensor.load", EQUATION],
         "history_days": 3,
+        "advanced": ADVANCED,
     }
 
 
@@ -57,7 +58,7 @@ async def test_each_type_has_its_own_settings(hass: HomeAssistant, kind: str, se
     """A type only asks for what it uses, and forecasts with it."""
     created = await _create(hass, {"outputs": ["sensor.load"], **settings}, kind)
     await hass.async_block_till_done()
-    assert created["data"] == {"forecast_type": kind, "outputs": ["sensor.load"], **settings}
+    assert created["data"] == {"forecast_type": kind, "outputs": ["sensor.load"], **settings, "advanced": ADVANCED}
     state = hass.states.get("sensor.load_forecast")
     assert state is not None
     assert len(state.attributes["forecast"]) == 24 * next(iter(settings.values()))
@@ -78,7 +79,46 @@ async def test_outputs_that_cannot_be_forecast(hass: HomeAssistant, outputs: lis
     form = await _create(hass, {"outputs": outputs, "history_days": 3})
     assert (form["type"], form["errors"]) == (FlowResultType.FORM, {"outputs": "equation"})
     assert form["description_placeholders"] == {"problem": problem}
-    assert form["data_schema"]({}) == {"outputs": outputs, "history_days": 3}
+    assert form["data_schema"]({}) == {"outputs": outputs, "history_days": 3, "advanced": ADVANCED}
+
+
+async def test_limits_that_cross(hass: HomeAssistant) -> None:
+    """The form says so, and keeps them."""
+    limits = {"lowest": 5, "highest": -5}
+    form = await _create(hass, {"outputs": ["sensor.load"], "history_days": 3, "advanced": limits})
+    assert form["errors"] == {"advanced": "equation"}
+    assert form["description_placeholders"] == {"problem": "The lowest value has to be below the highest."}
+    assert form["data_schema"]({})["advanced"] == limits
+
+
+@pytest.mark.parametrize(("lowest", "choice"), [("auto", "auto"), ("none", "none"), (0.0, "number"), (-2.5, "number")])
+async def test_the_form_shows_what_a_limit_is(hass: HomeAssistant, lowest: str | float, choice: str) -> None:
+    """The element can't tell from the value alone, and takes 0 for one that was never set."""
+    advanced = {"lowest": lowest, "highest": "auto"}
+    entry = await async_setup_forecast(hass, ["sensor.load"], advanced=advanced)
+    form = _shown(await hass.config_entries.options.async_init(entry.entry_id))
+    shown = {str(marker): marker.default() for marker in form["data_schema"].schema}["advanced"]["lowest"]
+    assert shown["active_choice"] == choice
+    assert shown == {"auto": "auto", "none": "none", "number": 0, choice: lowest, "active_choice": choice}
+    assert form["data_schema"]({})["advanced"] == advanced
+
+
+async def test_a_forecast_stays_within_its_limits(hass: HomeAssistant) -> None:
+    """That goes for its likely range as well, and they can be changed."""
+    values = {"outputs": ["sensor.load - 5"], "history_days": 3, "advanced": {"lowest": 0, "highest": "none"}}
+    created = await _create(hass, values)
+    await hass.async_block_till_done()
+
+    def forecast() -> list[dict[str, Any]]:
+        state = hass.states.get("sensor.load_5_forecast")
+        assert state is not None
+        return state.attributes["forecast"]
+
+    assert {point[key] for point in forecast() for key in ("value", "p10", "p50", "p90")} == {0}
+    form = _shown(await hass.config_entries.options.async_init(created["result"].entry_id))
+    await hass.config_entries.options.async_configure(form["flow_id"], {**values, "advanced": ADVANCED})
+    await hass.async_block_till_done()
+    assert {point["value"] for point in forecast()} == {-3}
 
 
 async def test_the_same_forecast_twice(hass: HomeAssistant) -> None:
@@ -94,7 +134,7 @@ async def test_change(hass: HomeAssistant) -> None:
     """Every setting can be changed, starting from the current ones."""
     entry = await async_setup_forecast(hass, ["sensor.load"])
     form = _shown(await hass.config_entries.options.async_init(entry.entry_id))
-    assert form["data_schema"]({}) == {"outputs": ["sensor.load"], "history_days": 7}
+    assert form["data_schema"]({}) == {"outputs": ["sensor.load"], "history_days": 7, "advanced": ADVANCED}
 
     async def submit(**values: Any) -> dict[str, Any]:
         return _shown(await hass.config_entries.options.async_configure(form["flow_id"], values))

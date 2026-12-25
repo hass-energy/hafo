@@ -22,10 +22,19 @@ def test_every_forecaster_has_words() -> None:
     menu, form = (ENGLISH["config"]["step"][step] for step in ("user", "settings"))
     assert set(FORECASTERS) == set(menu["menu_options"]) == set(menu["menu_option_descriptions"])
     settings = {name for forecaster in FORECASTERS.values() for name in forecaster.setting_names()}
-    assert settings == set(form["data"]) == set(form["data_description"])
+    sections = form["sections"]
+    assert settings == {*form["data"], *sections}
+    for fields in (form, *sections.values()):
+        assert set(fields["data"]) == set(fields["data_description"])
+
+
+def test_both_forms_use_the_same_words() -> None:
+    """Changing a forecast shows the same fields as creating it."""
+    create, change = ENGLISH["config"]["step"]["settings"], ENGLISH["options"]["step"]["init"]
+    assert all(create[part] == change[part] for part in ("data", "data_description", "sections"))
 
 
 def test_the_form_elements_use_the_same_words() -> None:
     """The elements carry their own copy of their strings, for when translations haven't loaded."""
     strings = json.loads((ROOT / "frontend/hafo-selectors/strings.json").read_text())
-    assert ENGLISH["selector"] == strings
+    assert {name: ENGLISH["selector"][name] for name in strings} == strings

@@ -9,6 +9,14 @@ CONF_FORECAST_TYPE: Final = "forecast_type"
 CONF_OUTPUTS: Final = "outputs"
 CONF_HISTORY_DAYS: Final = "history_days"
 CONF_FORECAST_DAYS: Final = "forecast_days"
+CONF_ADVANCED: Final = "advanced"
+CONF_LOWEST: Final = "lowest"
+CONF_HIGHEST: Final = "highest"
+
+# What a limit can be other than a number
+LIMIT_AUTO: Final = "auto"
+LIMIT_NONE: Final = "none"
+LIMIT_NUMBER: Final = "number"
 
 # Default values
 DEFAULT_HISTORY_DAYS: Final = 7

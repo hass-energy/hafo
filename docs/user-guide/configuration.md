@@ -55,6 +55,33 @@ The forecast reaches the same number of days ahead.
 
 **Example:** With 7 days, the power usage from last Monday 2pm becomes the forecast for next Monday 2pm.
 
+### Advanced
+
+These are hidden until you open the **Advanced** section.
+Every forecaster has them.
+
+| Setting       | Description                  | Default   |
+| ------------- | ---------------------------- | --------- |
+| Lowest value  | The least the outputs can be | Automatic |
+| Highest value | The most the outputs can be  | Automatic |
+
+Each is one of these:
+
+- **Automatic**: only rare spikes in the history are cut down, so that they don't distort the forecast for weeks.
+    How far a reading can go depends on the forecaster, and Repeat past days has no limit.
+- **None**: every reading counts in full.
+- **Number**: readings past it count as if they were at it, and the forecast and its likely range never go past it.
+
+A lowest value of 0 keeps the forecast of a sensor that is never negative, such as solar power, from going below 0.
+
+HAFO can't tell a fault from something that is rare but real, and you can.
+An electricity price can jump to a hundred times its usual level, which Automatic would cut down.
+With the most the price can be as the highest value, such a jump counts in full, and a faulty reading of thousands doesn't.
+
+They are in the unit of the outputs, and apply to the average of each hour, as that is what the recorder keeps.
+For an equation they apply to its result, not to each of its sensors.
+Outputs that need different ones go in helpers of their own.
+
 ## Modifying Settings
 
 To change the configuration after creation:

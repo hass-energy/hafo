@@ -15,6 +15,9 @@ from pytest_homeassistant_custom_component.components.recorder.common import asy
 from custom_components.hafo.calendar import Floats, epoch_hour, hour_time
 from custom_components.hafo.const import DOMAIN
 
+ADVANCED = {"lowest": "auto", "highest": "auto"}
+"""The advanced settings of a forecast that leaves them as they are."""
+
 NOW = datetime(2026, 6, 15, 12, 10, tzinfo=dt_util.UTC)
 
 
@@ -54,7 +57,13 @@ async def async_add_sensor(
 
 async def async_setup_forecast(hass: HomeAssistant, outputs: list[str], **settings: Any) -> MockConfigEntry:
     """Set up a forecast that repeats past days."""
-    data = {"forecast_type": "historical_shift", "outputs": outputs, "history_days": 7, **settings}
+    data = {
+        "forecast_type": "historical_shift",
+        "outputs": outputs,
+        "history_days": 7,
+        "advanced": ADVANCED,
+        **settings,
+    }
     entry = MockConfigEntry(domain=DOMAIN, title="Forecast", version=2, data=data)
     entry.add_to_hass(hass)
     await hass.config_entries.async_setup(entry.entry_id)

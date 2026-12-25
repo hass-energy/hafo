@@ -21,7 +21,7 @@ class TypicalWeek(Forecaster):
     forecast_type = "typical_week"
     lookback_days = 180
 
-    def forecast(self, problem: Problem) -> Forecast:
+    def _forecast(self, problem: Problem) -> Forecast:
         """Forecast the hours after the problem's history."""
         hour, weekend = problem.calendar.hour, problem.calendar.weekend
         past = np.flatnonzero(np.isfinite(problem.output))
