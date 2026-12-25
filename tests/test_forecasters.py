@@ -190,3 +190,9 @@ def test_what_rarely_happens_is_not_a_spike_when_nothing_else_does() -> None:
     """A pump that runs for one hour in 200 is all there is to see of it."""
     running = (np.arange(HISTORY) % 200 == 0).astype(np.float64)
     np.testing.assert_array_equal(without_spikes(running), running)
+
+
+def test_no_readings_have_no_spikes() -> None:
+    """An output that is still unknown stays that way."""
+    unknown = np.full(HISTORY, np.nan)
+    np.testing.assert_array_equal(without_spikes(unknown), unknown)
