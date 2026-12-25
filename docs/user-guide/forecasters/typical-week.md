@@ -19,11 +19,14 @@ The [likely range](../likely-range.md) comes from how spread out those past hour
 ## When to use
 
 It suits anything with a daily rhythm.
-One odd day hardly changes it, while repeating past days copies that day in full.
+One odd day hardly changes the forecast.
 
 It doesn't know about the weather or anything else that is about to change.
 
-In tests on one home's sensors, its error was 19% lower than that of repeating last week.
+## How good is it
+
+The baseline is to repeat last week, which is what [Repeat past days](historical-shift.md) does.
+In tests on one home's sensors, the error of Typical week was 19% lower than that.
 
 ## Settings
 
@@ -31,6 +34,8 @@ In tests on one home's sensors, its error was 19% lower than that of repeating l
 | ------------- | ------------------------------- | ------- |
 | Outputs       | What to forecast                | -       |
 | Forecast days | How many days ahead to forecast | 3       |
+
+An output needs a day of hourly statistics, and a week before both weekdays and a weekend are in them.
 
 ## Next steps
 

@@ -22,19 +22,16 @@ The [likely range](../likely-range.md) comes from how far off what was learned i
 ## Inputs
 
 An input helps when its future is known better than the output's, such as the outdoor temperature.
-HAFO finds its future values in one of two ways:
-
-- **From a forecast**: an entity with a `forecast` attribute, which is a list of points with a `time` and a `value`. HAFO's own forecast sensors have one, so one forecast can be an input of another. Its values are joined by straight lines, or each holds until the next when the entity's `interpolation_mode` is `previous`. An equation needs one from each of its entities.
-- **From its usual pattern**: the average of its last few days at the same hour. HAFO then learns how much that pattern says about the output, which is often little.
-
-Weather entities provide their forecast in another way, which HAFO doesn't read yet.
+One with a forecast counts with that, and any other with what it usually is at each hour, which often says little.
+[Configuration](../configuration.md#inputs) has which forecasts HAFO can read.
 
 The inputs are optional.
 Without them the forecast follows from the time and the output's own history.
 
 ## How good is it
 
-These are errors compared to repeating last week, from 120 past forecasts of 48 hours for each sensor in one home.
+The baseline is to repeat last week, which is what [Repeat past days](historical-shift.md) does.
+This is how much lower the error was than that, in 120 past forecasts of 48 hours for each sensor in one home.
 The outdoor temperature had a simulated forecast here, so yours will differ.
 
 | Sensor      | Without inputs | With inputs | Inputs                           |
