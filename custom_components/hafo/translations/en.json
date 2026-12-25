@@ -59,9 +59,8 @@
     "error": { "equation": "{problem}" }
   },
   "exceptions": {
-    "download_failed": {
-      "message": "The Chronos-3 model could not be downloaded: {error}. Home Assistant needs to reach huggingface.co for it once."
-    },
+    "download_failed": { "message": "A file that this forecast needs could not be downloaded from {host}: {error}." },
+    "downloading": { "message": "A file that this forecast needs is still being downloaded from {host}." },
     "equation_no_entity": { "message": "The equation needs at least one entity." },
     "equation_too_deep": { "message": "The equation has too many parentheses inside one another." },
     "equation_unexpected": { "message": "“{text}” is out of place in the equation." },
@@ -69,7 +68,9 @@
     "incompatible_units": { "message": "The equation combines {first} with {second}, which don't go together." },
     "no_history": { "message": "The recorder has no hourly statistics for {entity}." },
     "no_outputs": { "message": "Add at least one output." },
-    "too_little_history": { "message": "{entity} has {known} days of hourly statistics, and this needs {needed}." }
+    "too_little_history": {
+      "message": "{entity} has {known} days of hourly statistics in the last {recent} days, and this needs {needed}."
+    }
   },
   "selector": {
     "entities": {

@@ -43,6 +43,20 @@ async def test_hourly_averages(hass: HomeAssistant, forecast: object, expected: 
     np.testing.assert_allclose(published_forecast(hass, "sensor.a", START, 3), expected)
 
 
+@pytest.mark.parametrize(
+    ("forecast", "expected"),
+    [
+        pytest.param(_points(0, 6, 1), [0, 6, 1], id="hourly"),
+        pytest.param(_points(0, 6, 1, 3, every=0.5), [3, 2, np.nan], id="half-hourly"),
+        pytest.param(_points(4, first=1), [np.nan, 4, np.nan], id="one"),
+    ],
+)
+async def test_values_that_hold(hass: HomeAssistant, forecast: object, expected: list[float]) -> None:
+    """The forecasts of hafo itself are averages of the hour each starts, so none is moved into the hour before."""
+    hass.states.async_set("sensor.a", "1", {"forecast": forecast, "interpolation_mode": "previous"})
+    np.testing.assert_allclose(published_forecast(hass, "sensor.a", START, 3), expected)
+
+
 async def test_equations_use_the_forecast_of_each_entity(hass: HomeAssistant) -> None:
     """All of them need one, and units are converted."""
     hass.states.async_set("sensor.a", "1", {"forecast": _points(3, 3), "unit_of_measurement": "kW"})

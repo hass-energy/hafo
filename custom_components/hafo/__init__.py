@@ -1,20 +1,15 @@
 """The Home Assistant Forecaster integration."""
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
-from .const import (
-    CONF_FORECAST_TYPE,
-    CONF_HISTORY_DAYS,
-    CONF_OUTPUTS,
-    DEFAULT_HISTORY_DAYS,
-    DOMAIN,
-    FORECAST_TYPE_CHRONOS_3,
-)
+from .const import CONF_FORECAST_TYPE, CONF_HISTORY_DAYS, CONF_OUTPUTS, DEFAULT_HISTORY_DAYS, DOMAIN
 from .coordinator import ForecastCoordinator, HafoConfigEntry
+from .downloads import async_remove_download
+from .forecasters import FORECASTERS, Download
 from .frontend import async_register_frontend
-from .model import model_path
 
 PLATFORMS: list[Platform] = [Platform.SENSOR]
 
@@ -65,8 +60,15 @@ async def async_migrate_entry(hass: HomeAssistant, entry: HafoConfigEntry) -> bo
     return True
 
 
-async def async_remove_entry(hass: HomeAssistant, entry: HafoConfigEntry) -> None:  # noqa: ARG001
-    """Remove the model along with the last forecast that uses it."""
-    kinds = {other.data[CONF_FORECAST_TYPE] for other in hass.config_entries.async_entries(DOMAIN)}
-    if FORECAST_TYPE_CHRONOS_3 not in kinds:
-        await hass.async_add_executor_job(lambda: model_path(hass).unlink(missing_ok=True))
+async def async_remove_entry(hass: HomeAssistant, entry: HafoConfigEntry) -> None:
+    """Remove what the forecast had downloaded, unless another one needs it."""
+    download = _download_of(entry)
+    others = hass.config_entries.async_entries(DOMAIN)
+    if download is not None and download not in {_download_of(other) for other in others}:
+        await async_remove_download(hass, download)
+
+
+def _download_of(entry: ConfigEntry) -> Download | None:
+    """Return the file that a forecast needs, if any."""
+    forecaster = FORECASTERS.get(entry.data[CONF_FORECAST_TYPE])
+    return forecaster.download if forecaster else None

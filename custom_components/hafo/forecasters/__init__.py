@@ -1,20 +1,28 @@
-"""The ways of forecasting, each working on hourly values."""
+"""The ways of forecasting, each working on hourly values.
 
-from .base import QUANTILES, Forecast, Forecaster, Problem
-from .chronos import Chronos3
-from .features import input_row
-from .historical_shift import HistoricalShift
-from .regression import Regression
-from .typical_week import TypicalWeek
+Every forecaster is a module of its own in this package. It is found by being
+there, and its class says all that the rest of hafo needs to know about it.
+"""
 
-__all__ = [
-    "QUANTILES",
-    "Chronos3",
-    "Forecast",
-    "Forecaster",
-    "HistoricalShift",
-    "Problem",
-    "Regression",
-    "TypicalWeek",
-    "input_row",
-]
+from collections.abc import Iterator, Mapping
+from importlib import import_module
+from pkgutil import iter_modules
+from typing import Final
+
+from .base import QUANTILES, Download, Forecast, Forecaster, Problem
+
+__all__ = ["FORECASTERS", "QUANTILES", "Download", "Forecast", "Forecaster", "Problem"]
+
+
+def _discover() -> Iterator[type[Forecaster]]:
+    """Return the forecasters that this package's modules define."""
+    for module in iter_modules(__path__, f"{__name__}."):
+        for found in vars(import_module(module.name)).values():
+            if isinstance(found, type) and issubclass(found, Forecaster) and found.__module__ == module.name:
+                yield found
+
+
+FORECASTERS: Final[Mapping[str, type[Forecaster]]] = {
+    found.forecast_type: found for found in _discover() if found is not Forecaster
+}
+"""Every forecaster, by its ``forecast_type``."""
