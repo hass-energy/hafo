@@ -37,7 +37,7 @@
         },
         "sections": {
           "advanced": {
-            "description": "Limits on what the outputs can be, such as a lowest value of 0 for a forecast that is never negative. Automatic only cuts down rare spikes in the history, and None changes nothing.",
+            "description": "The lowest and highest value limit what the outputs can be. A lowest value of 0, for example, keeps the forecast from being negative. Automatic only cuts down rare spikes in the history, and None changes nothing.",
             "data": { "context_days": "Days of history", "highest": "Highest value", "lowest": "Lowest value" },
             "data_description": {
               "context_days": "How many past days the model is shown. It can only learn a pattern that it has seen about four times, so 56 days is enough for one that repeats every two weeks. Twice the days take about twice as long.",
@@ -70,7 +70,7 @@
         },
         "sections": {
           "advanced": {
-            "description": "Limits on what the outputs can be, such as a lowest value of 0 for a forecast that is never negative. Automatic only cuts down rare spikes in the history, and None changes nothing.",
+            "description": "The lowest and highest value limit what the outputs can be. A lowest value of 0, for example, keeps the forecast from being negative. Automatic only cuts down rare spikes in the history, and None changes nothing.",
             "data": { "context_days": "Days of history", "highest": "Highest value", "lowest": "Lowest value" },
             "data_description": {
               "context_days": "How many past days the model is shown. It can only learn a pattern that it has seen about four times, so 56 days is enough for one that repeats every two weeks. Twice the days take about twice as long.",

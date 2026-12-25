@@ -106,7 +106,7 @@ async def test_the_form_shows_what_a_limit_is(hass: HomeAssistant, lowest: str |
     form = _shown(await hass.config_entries.options.async_init(entry.entry_id))
     shown = {str(marker): marker.default() for marker in form["data_schema"].schema}["advanced"]["lowest"]
     assert shown["active_choice"] == choice
-    assert shown == {"auto": "auto", "none": "none", choice: lowest, "active_choice": choice}
+    assert shown == {"auto": "auto", "none": "none", "number": 0, choice: lowest, "active_choice": choice}
     assert form["data_schema"]({})["advanced"] == advanced
 
 
