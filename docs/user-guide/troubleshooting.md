@@ -22,7 +22,7 @@ Common issues and solutions for HAFO.
 
 2. **No historical data**: An entity in the output doesn't have enough history.
 
-    - **Solution**: Wait for the recorder to collect at least `history_days` of data.
+    - **Solution**: Wait for the recorder to collect more. The page of each [forecaster](forecasters/index.md) says how much it needs.
 
 3. **Entity not recorded**: An entity in the output is excluded from the recorder.
 
