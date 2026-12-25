@@ -12,7 +12,7 @@ Two things decide how much a past hour counts:
 
 Rare spikes, such as a price that jumps to a hundred times its usual level for an hour, are cut down first.
 Otherwise they would raise the forecast for weeks.
-Readings that can't be real are better left out completely, with the [advanced settings](../configuration.md#advanced).
+The [advanced settings](../configuration.md#advanced) change what counts as a spike.
 
 The [likely range](../likely-range.md) comes from how spread out those past hours are, counted the same way.
 

@@ -20,11 +20,16 @@ from custom_components.hafo.downloads import WAIT_SECONDS, async_ensure_download
 from custom_components.hafo.errors import ForecastError
 from custom_components.hafo.forecasters.chronos import MODEL, Chronos3
 
-from .recorder import async_add_sensor, async_setup_forecast
+from .recorder import ADVANCED, async_add_sensor, async_setup_forecast
 from .tiny_network import write_tiny_network
 
 URL = MODEL.url
-SETTINGS = {"forecast_type": "chronos_3", "forecast_days": 2, "advanced": {"context_days": 28}, "inputs": []}
+SETTINGS = {
+    "forecast_type": "chronos_3",
+    "forecast_days": 2,
+    "advanced": {"context_days": 28, **ADVANCED},
+    "inputs": [],
+}
 
 
 def _path(hass: HomeAssistant) -> Path:

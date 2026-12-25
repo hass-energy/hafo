@@ -1,6 +1,6 @@
 """Learn steps and interactions with many small decision trees."""
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
@@ -10,7 +10,6 @@ from custom_components.hafo.calendar import HOURS_PER_DAY, Floats
 from .base import Forecast, Forecaster, Problem
 from .features import continue_from_latest, recency, rolling_mean, usual_at_hour, usual_level
 from .quantiles import quantiles_from_errors
-from .spikes import without_spikes
 
 HALF_LIFE_DAYS = 90.0
 TREES = 100
@@ -34,9 +33,8 @@ class BoostedTrees(Forecaster):
     lookback_days = 365
     min_days = 21
 
-    def forecast(self, problem: Problem) -> Forecast:
+    def _forecast(self, problem: Problem) -> Forecast:
         """Forecast the hours after the problem's history."""
-        problem = replace(problem, output=without_spikes(problem.output))
         known, output = problem.known, problem.output[problem.known]
         bins = np.stack([_into_bins(row, known) for row in _features(problem)])
         weights = recency(problem, known, HALF_LIFE_DAYS)

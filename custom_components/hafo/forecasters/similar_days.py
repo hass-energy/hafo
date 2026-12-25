@@ -10,7 +10,6 @@ from custom_components.hafo.calendar import HOURS_PER_DAY, Floats
 from .base import QUANTILES, Forecast, Forecaster, Problem
 from .features import mean_of_known, rolling_mean
 from .quantiles import quantiles_of
-from .spikes import without_spikes
 
 # Days averaged for each day ahead
 MATCHES = 20
@@ -37,11 +36,11 @@ class SimilarDays(Forecaster):
     lookback_days = 400
     min_days = 10
 
-    def forecast(self, problem: Problem) -> Forecast:
+    def _forecast(self, problem: Problem) -> Forecast:
         """Forecast the hours after the problem's history."""
         inputs = _standardize(problem)
         # A missing hour in a day that is otherwise known is read off the hours around it
-        output = np.interp(np.arange(problem.origin), problem.known, without_spikes(problem.output)[problem.known])
+        output = np.interp(np.arange(problem.origin), problem.known, problem.output[problem.known])
         ahead = np.arange(problem.origin, len(problem.calendar)).reshape(-1, HOURS_PER_DAY)
         rows = np.concatenate([_days_like(day, problem, inputs, output) for day in ahead], axis=1)
         return Forecast(rows[0], rows[1:])

@@ -7,7 +7,6 @@ import numpy as np
 from .base import Forecast, Forecaster, Problem
 from .features import recency
 from .quantiles import quantiles_of
-from .spikes import without_spikes
 
 HALF_LIFE_DAYS = 21.0
 # How much an hour on a weekday says about a weekend, and the other way around
@@ -21,7 +20,7 @@ class TypicalWeek(Forecaster):
     forecast_type = "typical_week"
     lookback_days = 180
 
-    def forecast(self, problem: Problem) -> Forecast:
+    def _forecast(self, problem: Problem) -> Forecast:
         """Forecast the hours after the problem's history."""
         hour, weekend = problem.calendar.hour, problem.calendar.weekend
         past = problem.known
@@ -29,6 +28,6 @@ class TypicalWeek(Forecaster):
         likeness = np.where(weekend[ahead] == weekend[past], 1.0, OTHER_DAY_WEIGHT)
         weight = (hour[ahead] == hour[past]) * likeness * recency(problem, past, HALF_LIFE_DAYS)
         total = weight.sum(axis=1)
-        output = without_spikes(problem.output)[past]
+        output = problem.output[past]
         values = np.divide(weight @ output, total, out=np.full(len(ahead), np.nan), where=total > 0)
         return Forecast(values, np.column_stack([quantiles_of(output[row > 0], row[row > 0]) for row in weight]))

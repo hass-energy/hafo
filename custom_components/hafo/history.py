@@ -2,9 +2,6 @@
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-import math
-from types import MappingProxyType
-from typing import Any, NamedTuple, Self
 
 from homeassistant.components.recorder.statistics import (
     STATISTIC_UNIT_TO_UNIT_CONVERTER,
@@ -17,7 +14,6 @@ from homeassistant.helpers.recorder import get_instance
 import numpy as np
 
 from .calendar import SECONDS_PER_HOUR, Floats, hour_time
-from .const import CONF_ADVANCED, CONF_HIGHEST, CONF_LOWEST
 from .equation import Entity, EquationSyntaxError, Operator, entities_in, parse
 from .errors import ForecastError, Reason
 from .stuck import without_stuck_readings
@@ -31,30 +27,10 @@ class Series:
     unit: str | None = None
 
 
-class Limits(NamedTuple):
-    """The lowest and highest that a result can really be."""
-
-    lowest: float = -math.inf
-    highest: float = math.inf
-
-    @classmethod
-    def from_settings(cls, settings: Mapping[str, Any]) -> Self:
-        """Return the limits a forecast's settings have for its outputs."""
-        advanced = settings[CONF_ADVANCED]
-        return cls(advanced.get(CONF_LOWEST, -math.inf), advanced.get(CONF_HIGHEST, math.inf))
-
-
 async def async_get_history(
-    hass: HomeAssistant,
-    equations: Iterable[str],
-    start: int,
-    length: int,
-    limits: Mapping[str, Limits] = MappingProxyType({}),
+    hass: HomeAssistant, equations: Iterable[str], start: int, length: int
 ) -> dict[str, Series | ForecastError]:
-    """Return each equation's result over ``length`` hours from the epoch hour ``start``, or why it has none.
-
-    A result outside its equation's limits is a fault, and counts as unknown.
-    """
+    """Return each equation's result over ``length`` hours from the epoch hour ``start``, or why it has none."""
     entities: dict[str, tuple[str, ...] | ForecastError] = {}
     for equation in equations:
         try:
@@ -67,22 +43,10 @@ async def async_get_history(
     results: dict[str, Series | ForecastError] = {}
     for equation, found in entities.items():
         try:
-            results[equation] = (
-                found
-                if isinstance(found, ForecastError)
-                else _within(limits.get(equation, Limits()), equation, evaluate(equation, history))
-            )
+            results[equation] = found if isinstance(found, ForecastError) else evaluate(equation, history)
         except ForecastError as error:
             results[equation] = error
     return results
-
-
-def _within(limits: Limits, equation: str, series: Series) -> Series:
-    """Return an equation's result without what is outside its limits."""
-    real = (series.values >= limits.lowest) & (series.values <= limits.highest)
-    if np.isfinite(series.values).any() and not real.any():
-        raise ForecastError(Reason.OUTSIDE_LIMITS, entity=equation)
-    return Series(np.where(real, series.values, np.nan), series.unit)
 
 
 def _read_statistics(hass: HomeAssistant, entity_ids: set[str], start: int, length: int) -> dict[str, Series]:
