@@ -12,7 +12,7 @@ It transforms historical data from the recorder into future predictions, making 
 ## Quick Start
 
 1. [Install HAFO](user-guide/installation.md)
-2. [Create a forecast helper](user-guide/configuration.md)
+2. [Follow a walkthrough](walkthroughs/index.md) to create a forecast helper
 3. [Understand the forecast data](user-guide/forecasters/historical-shift.md)
 
 ## Key Features

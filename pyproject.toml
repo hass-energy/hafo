@@ -13,6 +13,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "freezegun>=1.5.2",
+    "home-assistant-frontend==20260107.1", # what the oldest supported Home Assistant comes with
     "matplotlib>=3.10.8",
     "mdformat-beautysh>=1.0.0",
     "mdformat-config>=0.2.1",
@@ -25,6 +26,7 @@ dev = [
     "mdformat-simple-breaks>=0.0.1",
     "mdformat-tables>=1.0.0",
     "mdformat>=0.7.22",
+    "playwright>=1.64.1",
     "pyright>=1.1.407",
     "pytest>=9.0.0",
     "pytest-cov>=7.0.0",
@@ -32,7 +34,7 @@ dev = [
     "ruff>=0.14.10",
     "setuptools>=80.9.0",
     "syrupy>=5.0.0",
-    "zensical>=0.0.15",
+    "zensical>=0.0.73",
 ]
 
 [tool.ruff]
@@ -71,6 +73,13 @@ split-on-trailing-comma = false
 
 [tool.ruff.lint.per-file-ignores]
 
+"tools/**/*.py" = [
+    'T201',    # Command line tools print
+]
+"tools/guides/steps.py" = [
+    'S101',    # The checks of a walkthrough are asserts, as in a test
+]
+
 "tests/**/*.py" = [
     'S101',    # Assert is allowed in tests
     'B011',    # Assert false is allowed in tests
@@ -88,7 +97,7 @@ split-on-trailing-comma = false
 # Type checking configuration with maximum strictness
 pythonVersion = "3.13"
 typeCheckingMode = "strict"
-include = ["tests", "custom_components"]
+include = ["tests", "custom_components", "tools"]
 extraPaths = ["."]
 
 # Disable errors that propagate from third-party incomplete types
@@ -122,7 +131,13 @@ python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
 asyncio_mode = "auto"
-addopts = ["--strict-markers", "--strict-config", "--disable-warnings"]
+addopts = [
+    "--strict-markers",
+    "--strict-config",
+    "--disable-warnings",
+    "-m not guide",
+]
+markers = ["guide: runs a walkthrough in a browser, which takes longer"]
 
 [tool.coverage.run]
 omit = [
@@ -139,4 +154,8 @@ package-dir = { "" = "." }
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["custom_components*"]
+include = ["custom_components*", "tools*"]
+
+[build-system]
+requires = ["setuptools>=65", "wheel"]
+build-backend = "setuptools.build_meta"

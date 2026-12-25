@@ -102,6 +102,12 @@ markdown_extensions:
         - name: mermaid
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
+        - name: guide
+          class: guide
+          format: !!python/name:tools.guides.fence.format_guide
+        - name: guide-setup
+          class: guide-setup
+          format: !!python/name:tools.guides.fence.format_guide_setup
   - pymdownx.tabbed:
       alternate_style: true
   - pymdownx.tasklist:
@@ -118,11 +124,20 @@ extra:
   version:
     provider: mike
 
+extra_javascript:
+  - javascripts/guide-slideshow.js
+
 extra_css:
   - stylesheets/extra.css
+  - stylesheets/guide.css
 
 nav:
   - Home: index.md
+
+  - Walkthroughs:
+      - walkthroughs/index.md
+      - House load: walkthroughs/house-load.md
+      - Solar power: walkthroughs/solar.md
 
   - User Guide:
       - user-guide/index.md
