@@ -295,3 +295,9 @@ def test_an_input_without_a_forecast_is_replaced_by_its_pattern() -> None:
     assert np.isnan(row[:48]).all()
     # The average of the three days that end two days earlier
     np.testing.assert_allclose(row[48:].reshape(-1, 24)[:, 0], [0.0, 0.5, 1.0, 2.0, 3.0, 4.0])
+
+
+def test_no_readings_have_no_spikes() -> None:
+    """An output that is still unknown stays that way."""
+    unknown = np.full(HISTORY, np.nan)
+    np.testing.assert_array_equal(without_spikes(unknown), unknown)
