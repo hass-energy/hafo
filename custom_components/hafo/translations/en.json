@@ -24,8 +24,8 @@
           "advanced": {
             "data": { "highest": "Highest value", "lowest": "Lowest value" },
             "data_description": {
-              "highest": "The most the outputs can be. Type a number in their unit to keep both the history and the forecast at or below it. Automatic only cuts down rare spikes in the history, and None changes nothing.",
-              "lowest": "The least the outputs can be. Type a number in their unit to keep both the history and the forecast at or above it, such as 0 for a forecast that is never negative. Automatic only cuts down rare spikes in the history, and None changes nothing."
+              "highest": "The most the outputs can be. Clear the box and type a number in their unit to keep both the history and the forecast at or below it. Automatic only cuts down rare spikes in the history, and None changes nothing.",
+              "lowest": "The least the outputs can be. Clear the box and type a number in their unit to keep both the history and the forecast at or above it, such as 0 for a forecast that is never negative. Automatic only cuts down rare spikes in the history, and None changes nothing."
             },
             "name": "Advanced"
           }
@@ -49,8 +49,8 @@
           "advanced": {
             "data": { "highest": "Highest value", "lowest": "Lowest value" },
             "data_description": {
-              "highest": "The most the outputs can be. Type a number in their unit to keep both the history and the forecast at or below it. Automatic only cuts down rare spikes in the history, and None changes nothing.",
-              "lowest": "The least the outputs can be. Type a number in their unit to keep both the history and the forecast at or above it, such as 0 for a forecast that is never negative. Automatic only cuts down rare spikes in the history, and None changes nothing."
+              "highest": "The most the outputs can be. Clear the box and type a number in their unit to keep both the history and the forecast at or below it. Automatic only cuts down rare spikes in the history, and None changes nothing.",
+              "lowest": "The least the outputs can be. Clear the box and type a number in their unit to keep both the history and the forecast at or above it, such as 0 for a forecast that is never negative. Automatic only cuts down rare spikes in the history, and None changes nothing."
             },
             "name": "Advanced"
           }
