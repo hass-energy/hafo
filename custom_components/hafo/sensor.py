@@ -19,6 +19,7 @@ from .const import (
     CONF_FORECAST_DAYS,
     CONF_FORECAST_TYPE,
     CONF_HISTORY_DAYS,
+    CONF_INPUTS,
     INTERPOLATION_MODE_PREVIOUS,
 )
 from .coordinator import ForecastCoordinator, HafoConfigEntry
@@ -28,7 +29,7 @@ from .equation import entities_in, with_names
 ENDS = {"p10": "10%", "p90": "90%"}
 
 # Settings that are attributes of the sensors too
-SHOWN_SETTINGS = (CONF_FORECAST_TYPE, CONF_HISTORY_DAYS, CONF_FORECAST_DAYS)
+SHOWN_SETTINGS = (CONF_FORECAST_TYPE, CONF_INPUTS, CONF_HISTORY_DAYS, CONF_FORECAST_DAYS)
 
 
 async def async_setup_entry(

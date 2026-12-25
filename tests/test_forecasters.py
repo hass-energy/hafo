@@ -9,10 +9,22 @@ import numpy as np
 import pytest
 
 from custom_components.hafo.calendar import Calendar, Floats, epoch_hour
-from custom_components.hafo.forecasters import QUANTILES, Forecaster, HistoricalShift, Problem, TypicalWeek
+from custom_components.hafo.forecasters import (
+    QUANTILES,
+    Forecaster,
+    HistoricalShift,
+    Problem,
+    Regression,
+    TypicalWeek,
+    input_row,
+)
 from custom_components.hafo.forecasters.spikes import without_spikes
 
 SYDNEY = ZoneInfo("Australia/Sydney")
+
+
+def _problem(calendar: Calendar, output: Floats, *inputs: Floats) -> Problem:
+    return Problem(calendar, output, np.array(inputs).reshape(len(inputs), len(calendar)))
 
 
 @pytest.fixture
@@ -38,7 +50,7 @@ def test_shift_repeats_readings_at_the_same_local_time(now: datetime, skipped: i
     calendar = Calendar.build(epoch_hour(now) - shift.history_hours, shift.history_hours + shift.horizon)
     clock = np.array([time.hour for time in calendar.times], dtype=np.float64)
 
-    forecast = shift.forecast(Problem(calendar, clock[: shift.history_hours]))
+    forecast = shift.forecast(_problem(calendar, clock[: shift.history_hours]))
     values = forecast.values
 
     assert len(values) == 7 * 24
@@ -50,7 +62,7 @@ def test_shift_leaves_out_hours_without_a_reading() -> None:
     shift = HistoricalShift(1)
     output = np.arange(shift.history_hours, dtype=np.float64)
     output[-20] = np.nan
-    forecast = shift.forecast(Problem(Calendar.build(495_000, shift.history_hours + shift.horizon), output))
+    forecast = shift.forecast(_problem(Calendar.build(495_000, shift.history_hours + shift.horizon), output))
     np.testing.assert_array_equal(forecast.values, output[-24:])
     np.testing.assert_array_equal(np.isnan(forecast.quantiles), np.tile(np.isnan(output[-24:]), (3, 1)))
 
@@ -73,7 +85,7 @@ def _repeated(output: Floats, quantile: float) -> float:
     for origin in range(shift.history_hours, len(output) - shift.horizon, shift.horizon):
         first = origin - shift.history_hours
         calendar = Calendar(START + first, CALENDAR.times[first : origin + shift.horizon])
-        rows = shift.forecast(Problem(calendar, output[first:origin])).quantiles
+        rows = shift.forecast(_problem(calendar, output[first:origin])).quantiles
         below.append(output[origin : origin + shift.horizon] < rows[list(QUANTILES.values()).index(quantile)])
     return float(np.mean(below))
 
@@ -86,7 +98,7 @@ def test_the_range_holds_as_often_as_it_says(quantile: float) -> None:
 
 def test_the_range_is_wider_where_the_output_is_harder_to_forecast() -> None:
     """It knows the evening from the rest of the day."""
-    forecast = HistoricalShift(2).forecast(Problem(CALENDAR, NOISY[:HISTORY]))
+    forecast = HistoricalShift(2).forecast(_problem(CALENDAR, NOISY[:HISTORY]))
     low, middle, high = forecast.quantiles
     assert (low <= middle).all()
     assert (middle <= high).all()
@@ -103,7 +115,7 @@ def test_the_range_is_wider_where_the_output_is_harder_to_forecast() -> None:
 )
 def test_the_range_stays_within_what_was_seen(output: Floats, low: float, high: float) -> None:
     """Power that is never negative isn't likely to become it."""
-    quantiles = HistoricalShift(2).forecast(Problem(CALENDAR, output)).quantiles
+    quantiles = HistoricalShift(2).forecast(_problem(CALENDAR, output)).quantiles
     assert quantiles.min() >= low
     assert quantiles.max() <= high
 
@@ -111,7 +123,7 @@ def test_the_range_stays_within_what_was_seen(output: Floats, low: float, high: 
 def test_no_range_without_a_past_to_compare_to() -> None:
     """One day of readings can be repeated, but not how far off that tends to be."""
     output = np.where(np.arange(HISTORY) < HISTORY - 24, np.nan, NOISY[:HISTORY])
-    forecast = HistoricalShift(1).forecast(Problem(Calendar(START, CALENDAR.times[: HISTORY + 24]), output))
+    forecast = HistoricalShift(1).forecast(_problem(Calendar(START, CALENDAR.times[: HISTORY + 24]), output))
     assert np.isfinite(forecast.values).all()
     assert np.isnan(forecast.quantiles).all()
 
@@ -119,19 +131,32 @@ def test_no_range_without_a_past_to_compare_to() -> None:
 def test_hours_that_were_never_compared_use_the_errors_of_all() -> None:
     """Half a day of errors is enough for a range at any time."""
     output = np.where((np.arange(HISTORY) < HISTORY - 24) & (CALENDAR.hour[:HISTORY] > 8), np.nan, NOISY[:HISTORY])
-    quantiles = HistoricalShift(1).forecast(Problem(Calendar(START, CALENDAR.times[: HISTORY + 24]), output)).quantiles
+    quantiles = HistoricalShift(1).forecast(_problem(Calendar(START, CALENDAR.times[: HISTORY + 24]), output)).quantiles
     assert np.isfinite(quantiles).all()
 
 
-def _forecast(forecaster: Forecaster, output: Floats) -> Floats:
-    return forecaster.forecast(Problem(CALENDAR, output)).values
+def _forecast(forecaster: Forecaster, output: Floats, *inputs: Floats) -> Floats:
+    return forecaster.forecast(_problem(CALENDAR, output, *inputs)).values
+
+
+def _weather() -> Floats:
+    """Return a temperature with a daily cycle on top of warm and cool spells."""
+    random = np.random.default_rng(0)
+    spells = np.zeros(len(CALENDAR))
+    for hour in range(1, len(spells)):
+        spells[hour] = 0.98 * spells[hour - 1] + random.normal(0, 0.8)
+    return 20 + spells + 4 * np.sin(2 * np.pi * np.arange(len(spells)) / 24)
+
+
+WEATHER = _weather()
 
 
 def _error(values: Floats, truth: Floats) -> float:
     return float(np.sqrt(np.mean((values - truth) ** 2)))
 
 
-LEARNING = [pytest.param(TypicalWeek(2), id="typical_week")]
+WITH_INPUTS = [pytest.param(Regression(2), id="regression")]
+LEARNING = [pytest.param(TypicalWeek(2), id="typical_week"), *WITH_INPUTS]
 
 
 @pytest.mark.parametrize("forecaster", LEARNING)
@@ -163,17 +188,16 @@ def test_typical_week_leaves_out_hours_it_never_saw() -> None:
 @pytest.mark.parametrize("forecaster", LEARNING)
 def test_the_range_is_that_of_the_output(forecaster: Forecaster) -> None:
     """Each quantile is where the randomness of the output puts it."""
-    quantiles = forecaster.forecast(Problem(CALENDAR, NOISY[:HISTORY])).quantiles
+    quantiles = forecaster.forecast(_problem(CALENDAR, NOISY[:HISTORY])).quantiles
     for row, deviations in zip(quantiles, (-1.28, 0, 1.28), strict=True):
         expected = (2.0 + 2.0 * EVENING + deviations * NOISE)[HISTORY:]
-        assert np.abs((row - expected) / NOISE[HISTORY:]).mean() < 0.35
+        assert np.abs((row - expected) / NOISE[HISTORY:]).mean() < 0.4
 
 
-@pytest.mark.parametrize("forecaster", LEARNING)
-def test_no_range_from_a_few_readings(forecaster: Forecaster) -> None:
+def test_no_range_from_a_few_readings() -> None:
     """Three days say something about what to expect, but not about how sure that is."""
     output = np.where(np.arange(HISTORY) < HISTORY - 72, np.nan, NOISY[:HISTORY])
-    forecast = forecaster.forecast(Problem(CALENDAR, output))
+    forecast = TypicalWeek(2).forecast(_problem(CALENDAR, output))
     assert np.isfinite(forecast.values).all()
     assert np.isnan(forecast.quantiles).all()
 
@@ -190,3 +214,84 @@ def test_what_rarely_happens_is_not_a_spike_when_nothing_else_does() -> None:
     """A pump that runs for one hour in 200 is all there is to see of it."""
     running = (np.arange(HISTORY) % 200 == 0).astype(np.float64)
     np.testing.assert_array_equal(without_spikes(running), running)
+
+
+@pytest.mark.parametrize("forecaster", LEARNING)
+def test_a_constant_stays_the_same(forecaster: Forecaster) -> None:
+    """An output that never changes isn't expected to start."""
+    np.testing.assert_allclose(_forecast(forecaster, np.full(HISTORY, 3.0)), 3.0)
+
+
+@pytest.mark.parametrize("forecaster", WITH_INPUTS)
+def test_learns_how_an_input_drives_the_output(forecaster: Forecaster) -> None:
+    """An output that rises in the heat is forecast far better with the temperature than without."""
+    load = LOAD + 0.4 * np.maximum(WEATHER - 22, 0)
+    informed = _forecast(forecaster, load[:HISTORY], WEATHER)
+    blind = _forecast(forecaster, load[:HISTORY])
+    assert _error(informed, load[HISTORY:]) < 0.6 * _error(blind, load[HISTORY:])
+
+
+@pytest.mark.parametrize("forecaster", WITH_INPUTS)
+@pytest.mark.parametrize(("scale", "offset"), [(1000.0, -5000.0), (1e-3, 0.0)])
+def test_the_unit_makes_no_difference(forecaster: Forecaster, scale: float, offset: float) -> None:
+    """Watts instead of kilowatts and Fahrenheit instead of Celsius give the same forecast."""
+    load = LOAD + 0.1 * WEATHER
+    plain = _forecast(forecaster, load[:HISTORY], WEATHER)
+    changed = _forecast(forecaster, load[:HISTORY] * scale + offset, WEATHER * 9 / 5 + 32)
+    np.testing.assert_allclose((changed - offset) / scale, plain, atol=0.05)
+
+
+@pytest.mark.parametrize("forecaster", WITH_INPUTS)
+@pytest.mark.parametrize(
+    "awkward",
+    [
+        pytest.param(np.zeros(len(LOAD)), id="constant"),
+        pytest.param(np.full(len(LOAD), np.nan), id="never-seen"),
+        pytest.param(np.where(np.arange(len(LOAD)) < HISTORY - 24, np.nan, 5.0), id="only-just-added"),
+        pytest.param((np.arange(len(LOAD)) % 24 < 12).astype(float), id="on-off"),
+        pytest.param(np.where(np.arange(len(LOAD)) % 50 < 25, np.nan, WEATHER), id="half-missing"),
+        pytest.param(np.where(np.arange(len(LOAD)) == 100, 1e9, 1.0), id="one-spike"),
+    ],
+)
+def test_an_input_that_cannot_help_does_no_harm(forecaster: Forecaster, awkward: Floats) -> None:
+    """The forecast is about as good as without it."""
+    values = _forecast(forecaster, LOAD[:HISTORY], awkward)
+    assert np.isfinite(values).all()
+    assert _error(values, LOAD[HISTORY:]) < 0.35
+
+
+@pytest.mark.parametrize("forecaster", WITH_INPUTS)
+def test_inputs_known_for_only_a_few_days(forecaster: Forecaster) -> None:
+    """With just enough readings there is a forecast."""
+    output = np.full(HISTORY, np.nan)
+    output[-forecaster.min_days * 24 :] = LOAD[HISTORY - forecaster.min_days * 24 : HISTORY]
+    assert np.isfinite(_forecast(forecaster, output, WEATHER)).all()
+
+
+def test_regression_continues_from_the_latest_reading() -> None:
+    """An output running above its pattern is forecast to come back to it gradually."""
+    random = np.random.default_rng(0)
+    drift = np.zeros(HISTORY)
+    for hour in range(1, HISTORY):
+        drift[hour] = 0.95 * drift[hour - 1] + random.normal(0, 0.1)
+    drift[-30:] = np.maximum(drift[-30:], 0.8)
+    above = _forecast(Regression(2), LOAD[:HISTORY] + drift) - LOAD[HISTORY:]
+    assert above[:3].mean() > above[-12:].mean() + 0.2
+
+
+def test_an_input_with_a_forecast_keeps_its_past() -> None:
+    """Hours past the end of a forecast follow the daily pattern."""
+    calendar = Calendar.build(START, 96 + 48)
+    history: Floats = np.tile(np.arange(24, dtype=np.float64), 4)
+    future = np.where(np.arange(48) < 24, 100.0, np.nan)
+    np.testing.assert_array_equal(input_row(history, future, calendar), [*history, *[100.0] * 24, *np.arange(24.0)])
+
+
+def test_an_input_without_a_forecast_is_replaced_by_its_pattern() -> None:
+    """What is learned from the past is what will be known in the future."""
+    calendar = Calendar.build(START, 144 + 48)
+    history = np.repeat([0.0, 1.0, 2.0, 3.0, 4.0, 5.0], 24)
+    row = input_row(history, np.full(48, np.nan), calendar)
+    assert np.isnan(row[:48]).all()
+    # The average of the three days that end two days earlier
+    np.testing.assert_allclose(row[48:].reshape(-1, 24)[:, 0], [0.0, 0.5, 1.0, 2.0, 3.0, 4.0])

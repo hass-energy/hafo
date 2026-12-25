@@ -31,6 +31,10 @@ Its source is in `frontend/hafo-selectors/`, and is built into `custom_component
 `equation.py` reads an equation, and `history.py` works it out from the hourly statistics of its entities.
 `stuck.py` finds the hours that only repeat a value because an entity stopped updating, and those count as unknown.
 
+### Published forecasts (`published.py`)
+
+Reads the `forecast` attribute of entities, as the future values of inputs.
+
 ### Coordinator (`coordinator.py`)
 
 Reads the history of every output and runs the forecaster on it.
@@ -39,10 +43,10 @@ Nothing a forecast is made from changes in between.
 
 ### Forecasters (`forecasters/`)
 
-A forecaster turns the past hours of an output into the hours ahead.
+A forecaster turns the past hours of an output, and the past and future of its inputs, into the hours ahead.
 It works on arrays of hourly values and knows nothing of the recorder, so it can be tested on its own.
 It also gives the 10%, 50% and 90% points of what is likely.
-Those of `HistoricalShift` come from `quantiles_from_errors()`, which any forecaster that can also forecast the past can use.
+Those of `HistoricalShift` and `Regression` come from `quantiles_from_errors()`, which any forecaster that can also forecast the past can use.
 Those of `TypicalWeek` are the quantiles of the hours it averages.
 `create_forecaster()` in `coordinator.py` returns the one a helper is set up with.
 

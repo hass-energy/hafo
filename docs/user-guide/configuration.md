@@ -35,6 +35,13 @@ Units are converted where they can be, so one sensor can be in W and another in 
 The result is in the unit of the first one.
 An hour that any of the sensors has no reading for is left out.
 
+### Inputs
+
+What helps to explain the outputs, such as the outdoor temperature.
+They are written the same way as outputs, and all outputs use all of them.
+Only forecasters that learn from inputs ask for this, and it can be left empty.
+See [Regression](forecasters/regression.md) for where their future values come from.
+
 ### Forecast days
 
 How many days ahead to forecast.

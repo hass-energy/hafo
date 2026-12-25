@@ -1,6 +1,6 @@
 """Config flow for Home Assistant Forecaster integration."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
@@ -9,24 +9,24 @@ from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
-from .calendar import epoch_hour
 from .const import (
     CONF_FORECAST_DAYS,
     CONF_FORECAST_TYPE,
     CONF_HISTORY_DAYS,
+    CONF_INPUTS,
     CONF_OUTPUTS,
     DEFAULT_FORECAST_DAYS,
     DEFAULT_HISTORY_DAYS,
     DOMAIN,
     EQUATION_DOMAINS,
     FORECAST_TYPE_HISTORICAL_SHIFT,
+    FORECAST_TYPE_REGRESSION,
     FORECAST_TYPE_TYPICAL_WEEK,
 )
-from .coordinator import create_forecaster
+from .coordinator import async_get_problems
 from .equation import with_names
 from .errors import ForecastError, Reason, async_describe
 from .frontend import EquationsSelector, async_register_frontend
-from .history import async_get_history
 
 
 def _days(maximum: int) -> vol.All:
@@ -45,34 +45,37 @@ def _days(maximum: int) -> vol.All:
 FIELDS = {
     FORECAST_TYPE_HISTORICAL_SHIFT: (CONF_OUTPUTS, CONF_HISTORY_DAYS),
     FORECAST_TYPE_TYPICAL_WEEK: (CONF_OUTPUTS, CONF_FORECAST_DAYS),
+    FORECAST_TYPE_REGRESSION: (CONF_INPUTS, CONF_OUTPUTS, CONF_FORECAST_DAYS),
 }
 
 
 def _schema(settings: Mapping[str, Any]) -> vol.Schema:
     """Return the fields of a type of forecast, filled in with its current settings."""
-    fields: dict[str, tuple[Any, Any]] = {
-        CONF_OUTPUTS: ([], EquationsSelector({"domains": list(EQUATION_DOMAINS)})),
-        CONF_HISTORY_DAYS: (DEFAULT_HISTORY_DAYS, _days(30)),
-        CONF_FORECAST_DAYS: (DEFAULT_FORECAST_DAYS, _days(14)),
+    equations = EquationsSelector({"domains": list(EQUATION_DOMAINS)})
+    fields: dict[str, tuple[Callable[..., vol.Marker], Any, Any]] = {
+        CONF_INPUTS: (vol.Optional, [], equations),
+        CONF_OUTPUTS: (vol.Required, [], equations),
+        CONF_HISTORY_DAYS: (vol.Required, DEFAULT_HISTORY_DAYS, _days(30)),
+        CONF_FORECAST_DAYS: (vol.Required, DEFAULT_FORECAST_DAYS, _days(14)),
     }
-    return vol.Schema(
-        {
-            vol.Required(name, default=settings.get(name, fields[name][0])): fields[name][1]
-            for name in FIELDS[settings[CONF_FORECAST_TYPE]]
-        }
-    )
+    schema: dict[vol.Marker, Any] = {}
+    for name in FIELDS[settings[CONF_FORECAST_TYPE]]:
+        marker, default, field = fields[name]
+        schema[marker(name, default=settings.get(name, default))] = field
+    return vol.Schema(schema)
 
 
-async def _async_problem(hass: HomeAssistant, settings: Mapping[str, Any]) -> str | None:
-    """Return why settings can't be forecast with in words, or None when they can."""
+async def _async_check(hass: HomeAssistant, settings: Mapping[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
+    """Return the form's error when the settings can't be forecast with, and the words that go with it."""
     if not settings[CONF_OUTPUTS]:
-        return await async_describe(hass, ForecastError(Reason.NO_OUTPUTS))
-    hours = create_forecaster(settings).history_hours
-    history = await async_get_history(hass, settings[CONF_OUTPUTS], epoch_hour(dt_util.utcnow()) - hours, hours)
-    for result in history.values():
-        if isinstance(result, ForecastError):
-            return await async_describe(hass, result)
-    return None
+        errors = {"": ForecastError(Reason.NO_OUTPUTS)}
+    else:
+        _, errors = await async_get_problems(hass, settings, dt_util.utcnow())
+    if not errors:
+        return {}, {"problem": ""}
+    equation, error = next(iter(errors.items()))
+    field = CONF_INPUTS if equation in settings.get(CONF_INPUTS, []) else CONF_OUTPUTS
+    return {field: "equation"}, {"problem": await async_describe(hass, error)}
 
 
 class HafoConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -105,21 +108,27 @@ class HafoConfigFlow(ConfigFlow, domain=DOMAIN):
         self._type = FORECAST_TYPE_TYPICAL_WEEK
         return await self.async_step_settings()
 
+    async def async_step_regression(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Add up the effects of the time and the inputs."""
+        self._type = FORECAST_TYPE_REGRESSION
+        return await self.async_step_settings()
+
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Choose what to forecast."""
         settings = {CONF_FORECAST_TYPE: self._type, **(user_input or {})}
-        problem: str | None = None
+        errors: dict[str, str] = {}
+        placeholders = {"problem": ""}
         if user_input is not None:
-            problem = await _async_problem(self.hass, settings)
-            if problem is None:
+            errors, placeholders = await _async_check(self.hass, settings)
+            if not errors:
                 self._async_abort_entries_match(settings)
                 title = ", ".join(with_names(self.hass, output) for output in settings[CONF_OUTPUTS])
                 return self.async_create_entry(title=title, data=settings)
         return self.async_show_form(
             step_id="settings",
             data_schema=_schema(settings),
-            errors={CONF_OUTPUTS: "equation"} if problem else {},
-            description_placeholders={"problem": problem or ""},
+            errors=errors,
+            description_placeholders=placeholders,
         )
 
 
@@ -130,14 +139,15 @@ class HafoOptionsFlow(OptionsFlow):
         """Change everything about a forecast."""
         await async_register_frontend(self.hass)
         settings = {**self.config_entry.data, **self.config_entry.options, **(user_input or {})}
-        problem: str | None = None
+        errors: dict[str, str] = {}
+        placeholders = {"problem": ""}
         if user_input is not None:
-            problem = await _async_problem(self.hass, settings)
-            if problem is None:
+            errors, placeholders = await _async_check(self.hass, settings)
+            if not errors:
                 return self.async_create_entry(data=user_input)
         return self.async_show_form(
             step_id="init",
             data_schema=_schema(settings),
-            errors={CONF_OUTPUTS: "equation"} if problem else {},
-            description_placeholders={"problem": problem or ""},
+            errors=errors,
+            description_placeholders=placeholders,
         )

@@ -89,6 +89,11 @@ Best for data with repeating patterns (daily, weekly cycles).
 Averages what usually happens at each hour of the day, counting recent days and days of the same kind most.
 Best for anything with a daily rhythm.
 
+### Regression
+
+Learns the effect of the time of day and of inputs such as the outdoor temperature, and adds them up.
+Best when something with a forecast drives the output.
+
 _More forecasting engines coming soon!_
 
 ## 🎯 How It Works
@@ -127,7 +132,8 @@ See the [HAEO documentation](https://haeo.io/) for details on energy optimizatio
 3. Search for **Forecast** and select it
 4. Configure your forecast helper:
     - **Outputs**: The sensors to forecast, or equations of several, such as the house's load minus the air conditioner
-    - **History Days**: How many days ago to repeat
+    - **Inputs**: What helps to explain the outputs, for engines that learn from it
+    - **History Days** or **Forecast Days**: How many days ago to repeat, or how many days ahead to forecast
 
 ## 📊 Forecast Data Format
 

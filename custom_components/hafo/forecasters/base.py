@@ -1,7 +1,11 @@
 """What every forecaster works from and provides."""
 
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Final, Protocol
+
+import numpy as np
+from numpy.typing import NDArray
 
 from custom_components.hafo.calendar import Calendar, Floats
 
@@ -16,16 +20,23 @@ class Problem:
     Attributes:
         calendar: Local time of the past hours and then the hours to forecast.
         output: What the output was in each past hour, NaN where unknown.
+        inputs: A row for each input over the past and then the hours to forecast, NaN where unknown.
 
     """
 
     calendar: Calendar
     output: Floats
+    inputs: Floats
 
     @property
     def origin(self) -> int:
         """Return the index of the first hour to forecast."""
         return len(self.output)
+
+    @cached_property
+    def known(self) -> NDArray[np.int64]:
+        """Return the indices of the past hours the output is known in."""
+        return np.flatnonzero(np.isfinite(self.output))
 
 
 @dataclass(frozen=True)
@@ -44,6 +55,11 @@ class Forecast:
 
 class Forecaster(Protocol):
     """A way of forecasting an output."""
+
+    @property
+    def min_days(self) -> int:
+        """Return how many days of readings an output needs."""
+        ...
 
     @property
     def history_hours(self) -> int:

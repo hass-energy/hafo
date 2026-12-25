@@ -18,6 +18,7 @@ class HistoricalShift:
     """Forecast each hour as what the output was at the same local time ``days`` earlier."""
 
     days: int
+    min_days: int = 0
 
     @property
     def history_hours(self) -> int:
