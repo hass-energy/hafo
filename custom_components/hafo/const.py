@@ -10,10 +10,6 @@ CONF_OUTPUTS: Final = "outputs"
 CONF_HISTORY_DAYS: Final = "history_days"
 CONF_FORECAST_DAYS: Final = "forecast_days"
 
-# Forecast types
-FORECAST_TYPE_HISTORICAL_SHIFT: Final = "historical_shift"
-FORECAST_TYPE_TYPICAL_WEEK: Final = "typical_week"
-
 # Default values
 DEFAULT_HISTORY_DAYS: Final = 7
 DEFAULT_FORECAST_DAYS: Final = 3

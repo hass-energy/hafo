@@ -1,9 +1,12 @@
 """What every forecaster works from and provides."""
 
+from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Final, Protocol
+from typing import Any, ClassVar, Final, Self
 
-from custom_components.hafo.calendar import Calendar, Floats
+from custom_components.hafo.calendar import HOURS_PER_DAY, Calendar, Floats
+from custom_components.hafo.const import CONF_FORECAST_DAYS, CONF_OUTPUTS
 
 # The low end, middle and high end of the likely range, by the share of outcomes expected to be lower
 QUANTILES: Final = {"p10": 0.1, "p50": 0.5, "p90": 0.9}
@@ -42,19 +45,46 @@ class Forecast:
     quantiles: Floats
 
 
-class Forecaster(Protocol):
-    """A way of forecasting an output."""
+@dataclass(frozen=True)
+class Forecaster(ABC):
+    """A way of forecasting an output.
+
+    A subclass describes itself to the rest of hafo with its class attributes.
+
+    Attributes:
+        forecast_type: Its name in the settings, and in the translations of the setup form.
+        days_setting: The setting that ``days`` is.
+        lookback_days: How many past days are used.
+        days: How many days are forecast.
+
+    """
+
+    forecast_type: ClassVar[str]
+    days_setting: ClassVar[str] = CONF_FORECAST_DAYS
+    lookback_days: ClassVar[int]
+
+    days: int
+
+    @classmethod
+    def setting_names(cls) -> tuple[str, ...]:
+        """Return the settings the setup form asks for, in the order it shows them."""
+        return CONF_OUTPUTS, cls.days_setting
+
+    @classmethod
+    def from_settings(cls, settings: Mapping[str, Any]) -> Self:
+        """Return the forecaster with a forecast's settings."""
+        return cls(settings[cls.days_setting])
 
     @property
     def history_hours(self) -> int:
         """Return how many past hours are used."""
-        ...
+        return self.lookback_days * HOURS_PER_DAY
 
     @property
     def horizon(self) -> int:
         """Return how many hours are forecast."""
-        ...
+        return self.days * HOURS_PER_DAY
 
+    @abstractmethod
     def forecast(self, problem: Problem) -> Forecast:
         """Forecast the hours after the problem's history."""
-        ...

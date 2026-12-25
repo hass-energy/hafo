@@ -1,6 +1,7 @@
 """Config flow for Home Assistant Forecaster integration."""
 
 from collections.abc import Mapping
+from functools import partial
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
@@ -19,12 +20,11 @@ from .const import (
     DEFAULT_HISTORY_DAYS,
     DOMAIN,
     EQUATION_DOMAINS,
-    FORECAST_TYPE_HISTORICAL_SHIFT,
-    FORECAST_TYPE_TYPICAL_WEEK,
 )
 from .coordinator import create_forecaster
 from .equation import with_names
 from .errors import ForecastError, Reason, async_describe
+from .forecasters import FORECASTERS
 from .frontend import EquationsSelector, async_register_frontend
 from .history import async_get_history
 
@@ -41,13 +41,6 @@ def _days(maximum: int) -> vol.All:
     )
 
 
-# What each type of forecast asks for, in the order it is shown
-FIELDS = {
-    FORECAST_TYPE_HISTORICAL_SHIFT: (CONF_OUTPUTS, CONF_HISTORY_DAYS),
-    FORECAST_TYPE_TYPICAL_WEEK: (CONF_OUTPUTS, CONF_FORECAST_DAYS),
-}
-
-
 def _schema(settings: Mapping[str, Any]) -> vol.Schema:
     """Return the fields of a type of forecast, filled in with its current settings."""
     fields: dict[str, tuple[Any, Any]] = {
@@ -58,7 +51,7 @@ def _schema(settings: Mapping[str, Any]) -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(name, default=settings.get(name, fields[name][0])): fields[name][1]
-            for name in FIELDS[settings[CONF_FORECAST_TYPE]]
+            for name in FORECASTERS[settings[CONF_FORECAST_TYPE]].setting_names()
         }
     )
 
@@ -87,22 +80,19 @@ class HafoConfigFlow(ConfigFlow, domain=DOMAIN):
         return HafoOptionsFlow()
 
     def __init__(self) -> None:
-        """Initialize without a type of forecast."""
+        """Initialize with a step for each type of forecast, which the menu goes to."""
         self._type = ""
+        for forecast_type in FORECASTERS:
+            setattr(self, f"async_step_{forecast_type}", partial(self._async_choose, forecast_type))
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:  # noqa: ARG002
         """Choose how to forecast."""
         await async_register_frontend(self.hass)
-        return self.async_show_menu(step_id="user", menu_options=list(FIELDS))
+        return self.async_show_menu(step_id="user", menu_options=list(FORECASTERS))
 
-    async def async_step_historical_shift(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Repeat past days."""
-        self._type = FORECAST_TYPE_HISTORICAL_SHIFT
-        return await self.async_step_settings()
-
-    async def async_step_typical_week(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Average past weeks."""
-        self._type = FORECAST_TYPE_TYPICAL_WEEK
+    async def _async_choose(self, forecast_type: str, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Go on with the settings of a type of forecast."""
+        self._type = forecast_type
         return await self.async_step_settings()
 
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

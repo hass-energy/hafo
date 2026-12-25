@@ -5,29 +5,26 @@ from dataclasses import dataclass
 import numpy as np
 
 from custom_components.hafo.calendar import HOURS_PER_DAY
+from custom_components.hafo.const import CONF_HISTORY_DAYS
 
-from .base import Forecast, Problem
+from .base import Forecast, Forecaster, Problem
 from .quantiles import quantiles_from_errors
-
-# How long to look at how far off repeating was
-ERROR_DAYS = 28
 
 
 @dataclass(frozen=True)
-class HistoricalShift:
+class HistoricalShift(Forecaster):
     """Forecast each hour as what the output was at the same local time ``days`` earlier."""
 
-    days: int
+    forecast_type = "historical_shift"
+    # History that is repeated runs out after as many days as it is from
+    days_setting = CONF_HISTORY_DAYS
+    # How long to look at how far off repeating was
+    lookback_days = 28
 
     @property
     def history_hours(self) -> int:
         """Return how many past hours are used, with one more for when the clocks change."""
-        return (ERROR_DAYS + self.days) * HOURS_PER_DAY + 1
-
-    @property
-    def horizon(self) -> int:
-        """Return how many hours are forecast, as shifted history runs out after as long as it is shifted by."""
-        return self.days * HOURS_PER_DAY
+        return (self.lookback_days + self.days) * HOURS_PER_DAY + 1
 
     def forecast(self, problem: Problem) -> Forecast:
         """Forecast the hours after the problem's history."""
