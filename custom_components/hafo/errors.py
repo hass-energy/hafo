@@ -16,6 +16,7 @@ class Reason(StrEnum):
     NO_OUTPUTS = "no_outputs"
     NO_HISTORY = "no_history"
     TOO_LITTLE_HISTORY = "too_little_history"
+    DOWNLOADING = "downloading"
     DOWNLOAD_FAILED = "download_failed"
     INCOMPATIBLE_UNITS = "incompatible_units"
 

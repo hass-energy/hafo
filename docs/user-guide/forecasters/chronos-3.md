@@ -32,6 +32,7 @@ The outdoor temperature had a simulated forecast here, so yours will differ.
 
 HAFO downloads the model the first time a Chronos-3 forecast is created.
 That is 93 MB from huggingface.co, which can take a few minutes on a slow connection.
+The forecast shows that it is still being downloaded, and starts on its own soon after.
 All forecasts share it, and removing the last one that uses it deletes it.
 
 It is kept in `.cache/hafo/` in your configuration folder.
@@ -51,7 +52,7 @@ Expect it to take a few seconds on a small one such as a Raspberry Pi.
 | Outputs       | What to forecast                  | -       |
 | Forecast days | How many days ahead to forecast   | 3       |
 
-An output needs three days of hourly statistics.
+An output needs three days of hourly statistics in the last four weeks.
 
 ## Next steps
 

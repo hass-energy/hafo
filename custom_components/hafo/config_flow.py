@@ -1,6 +1,7 @@
 """Config flow for Home Assistant Forecaster integration."""
 
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
@@ -19,16 +20,11 @@ from .const import (
     DEFAULT_HISTORY_DAYS,
     DOMAIN,
     EQUATION_DOMAINS,
-    FORECAST_TYPE_BOOSTED_TREES,
-    FORECAST_TYPE_CHRONOS_3,
-    FORECAST_TYPE_HISTORICAL_SHIFT,
-    FORECAST_TYPE_REGRESSION,
-    FORECAST_TYPE_SIMILAR_DAYS,
-    FORECAST_TYPE_TYPICAL_WEEK,
 )
 from .coordinator import async_get_problems
 from .equation import with_names
 from .errors import ForecastError, Reason, async_describe
+from .forecasters import FORECASTERS
 from .frontend import EquationsSelector, async_register_frontend
 
 
@@ -44,17 +40,6 @@ def _days(maximum: int) -> vol.All:
     )
 
 
-# What each type of forecast asks for, in the order it is shown
-FIELDS = {
-    FORECAST_TYPE_HISTORICAL_SHIFT: (CONF_OUTPUTS, CONF_HISTORY_DAYS),
-    FORECAST_TYPE_TYPICAL_WEEK: (CONF_OUTPUTS, CONF_FORECAST_DAYS),
-    FORECAST_TYPE_REGRESSION: (CONF_INPUTS, CONF_OUTPUTS, CONF_FORECAST_DAYS),
-    FORECAST_TYPE_CHRONOS_3: (CONF_INPUTS, CONF_OUTPUTS, CONF_FORECAST_DAYS),
-    FORECAST_TYPE_SIMILAR_DAYS: (CONF_INPUTS, CONF_OUTPUTS, CONF_FORECAST_DAYS),
-    FORECAST_TYPE_BOOSTED_TREES: (CONF_INPUTS, CONF_OUTPUTS, CONF_FORECAST_DAYS),
-}
-
-
 def _schema(settings: Mapping[str, Any]) -> vol.Schema:
     """Return the fields of a type of forecast, filled in with its current settings."""
     equations = EquationsSelector({"domains": list(EQUATION_DOMAINS)})
@@ -65,7 +50,7 @@ def _schema(settings: Mapping[str, Any]) -> vol.Schema:
         CONF_FORECAST_DAYS: (vol.Required, DEFAULT_FORECAST_DAYS, _days(14)),
     }
     schema: dict[vol.Marker, Any] = {}
-    for name in FIELDS[settings[CONF_FORECAST_TYPE]]:
+    for name in FORECASTERS[settings[CONF_FORECAST_TYPE]].setting_names():
         marker, default, field = fields[name]
         schema[marker(name, default=settings.get(name, default))] = field
     return vol.Schema(schema)
@@ -96,42 +81,19 @@ class HafoConfigFlow(ConfigFlow, domain=DOMAIN):
         return HafoOptionsFlow()
 
     def __init__(self) -> None:
-        """Initialize without a type of forecast."""
+        """Initialize with a step for each type of forecast, which the menu goes to."""
         self._type = ""
+        for forecast_type in FORECASTERS:
+            setattr(self, f"async_step_{forecast_type}", partial(self._async_choose, forecast_type))
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:  # noqa: ARG002
         """Choose how to forecast."""
         await async_register_frontend(self.hass)
-        return self.async_show_menu(step_id="user", menu_options=list(FIELDS))
+        return self.async_show_menu(step_id="user", menu_options=list(FORECASTERS))
 
-    async def async_step_historical_shift(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Repeat past days."""
-        self._type = FORECAST_TYPE_HISTORICAL_SHIFT
-        return await self.async_step_settings()
-
-    async def async_step_typical_week(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Average past weeks."""
-        self._type = FORECAST_TYPE_TYPICAL_WEEK
-        return await self.async_step_settings()
-
-    async def async_step_regression(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Add up the effects of the time and the inputs."""
-        self._type = FORECAST_TYPE_REGRESSION
-        return await self.async_step_settings()
-
-    async def async_step_chronos_3(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Use what a network learned from many other series."""
-        self._type = FORECAST_TYPE_CHRONOS_3
-        return await self.async_step_settings()
-
-    async def async_step_boosted_trees(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Learn steps and combinations of the time and the inputs."""
-        self._type = FORECAST_TYPE_BOOSTED_TREES
-        return await self.async_step_settings()
-
-    async def async_step_similar_days(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Average the past days most like the coming one."""
-        self._type = FORECAST_TYPE_SIMILAR_DAYS
+    async def _async_choose(self, forecast_type: str, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Go on with the settings of a type of forecast."""
+        self._type = forecast_type
         return await self.async_step_settings()
 
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -142,7 +104,8 @@ class HafoConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             errors, placeholders = await _async_check(self.hass, settings)
             if not errors:
-                self._async_abort_entries_match(settings)
+                if any({**entry.data, **entry.options} == settings for entry in self._async_current_entries()):
+                    return self.async_abort(reason="already_configured")
                 title = ", ".join(with_names(self.hass, output) for output in settings[CONF_OUTPUTS])
                 return self.async_create_entry(title=title, data=settings)
         return self.async_show_form(

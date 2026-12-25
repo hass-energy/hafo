@@ -35,10 +35,11 @@ Its source is in `frontend/hafo-selectors/`, and is built into `custom_component
 
 Reads the `forecast` attribute of entities, as the future values of inputs.
 
-### Model (`model.py`)
+### Downloads (`downloads.py`)
 
-Downloads the file that Chronos-3 forecasts with.
-The network itself is in `forecasters/network.py` and needs only NumPy.
+Downloads the file a forecaster needs, which its `download` attribute describes, and removes it with the last forecast that uses it.
+The one there is holds the weights of Chronos-3.
+Its network is in `forecasters/network.py` and needs only NumPy.
 
 ### Coordinator (`coordinator.py`)
 
@@ -53,7 +54,7 @@ It works on arrays of hourly values and knows nothing of the recorder, so it can
 It also gives the 10%, 50% and 90% points of what is likely.
 Those of `HistoricalShift`, `Regression` and `BoostedTrees` come from `quantiles_from_errors()`, which any forecaster that can also forecast the past can use.
 Those of `TypicalWeek` and `SimilarDays` are the quantiles of what they average, and `Chronos3` forecasts them itself.
-`create_forecaster()` in `coordinator.py` returns the one a helper is set up with.
+Each is found by being in the package, and `create_forecaster()` in `coordinator.py` returns the one a helper is set up with.
 
 ### Sensor (`sensor.py`)
 
@@ -73,9 +74,12 @@ Consumers of the forecast (like HAEO) are responsible for cycling data to meet t
 
 ## Adding New Forecasters
 
+Every module in `forecasters/` is loaded, and every `Forecaster` in it is offered in the setup form.
+Its class attributes say what it is called and which settings it needs, so nothing else in the code has to know about it.
+
 To add a new forecasting algorithm:
 
-1. Create a class in `forecasters/` with what the `Forecaster` protocol asks for
-2. Return it from `create_forecaster()` in `coordinator.py`
-3. Add its settings to the config flow
+1. Create a module in `forecasters/` with a subclass of `Forecaster`
+2. Set its class attributes, which `base.py` describes, and write its `forecast()`
+3. Add its name and a line about it to the `menu_options` in `translations/en.json`
 4. Add documentation

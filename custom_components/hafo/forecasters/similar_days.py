@@ -7,12 +7,11 @@ from numpy.typing import NDArray
 
 from custom_components.hafo.calendar import HOURS_PER_DAY, Floats
 
-from .base import QUANTILES, Forecast, Problem
+from .base import QUANTILES, Forecast, Forecaster, Problem
 from .features import mean_of_known, rolling_mean
 from .quantiles import quantiles_of
 from .spikes import without_spikes
 
-LOOKBACK_DAYS = 400
 # Days averaged for each day ahead
 MATCHES = 20
 
@@ -30,21 +29,13 @@ CLOSENESS_FLOOR = 0.3
 
 
 @dataclass(frozen=True)
-class SimilarDays:
+class SimilarDays(Forecaster):
     """Forecast each day ahead as a weighted average of the past days most like it."""
 
-    days: int
-    min_days: int = 10
-
-    @property
-    def history_hours(self) -> int:
-        """Return how many past hours are used."""
-        return LOOKBACK_DAYS * HOURS_PER_DAY
-
-    @property
-    def horizon(self) -> int:
-        """Return how many hours are forecast."""
-        return self.days * HOURS_PER_DAY
+    forecast_type = "similar_days"
+    uses_inputs = True
+    lookback_days = 400
+    min_days = 10
 
     def forecast(self, problem: Problem) -> Forecast:
         """Forecast the hours after the problem's history."""

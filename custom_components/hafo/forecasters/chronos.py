@@ -1,17 +1,23 @@
 """Forecast with a network that has already learned from many other series."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, Self
 
 import numpy as np
 
 from custom_components.hafo.calendar import HOURS_PER_DAY
 
-from .base import QUANTILES, Forecast, Problem
+from .base import QUANTILES, Download, Forecast, Forecaster, Problem
 from .network import LEVELS, MAX_HORIZON, Weights, forecast_quantiles
 
-# A forecast stays in the range the output was in over this long
-LOOKBACK_DAYS = 365
+MODEL = Download(
+    name="chronos-3-mini-dc42c2b3.safetensors",
+    url="https://huggingface.co/amazon/chronos-3-mini/resolve/beab35ff4ac40b6a0c1c814cc2911c87af64cc2f/model.safetensors",
+    sha256="dc42c2b3f18cfac3838af76fc325a54a88ddf44b170268a80f719b133504ca4c",
+)
+
 # What the network is shown. More than four weeks took longer and was no more accurate.
 CONTEXT_DAYS = 28
 # The network does better on an hourly series when each hour is shown to it as four steps
@@ -25,22 +31,23 @@ _RANGE = np.searchsorted(LEVELS, tuple(QUANTILES.values()))
 
 
 @dataclass(frozen=True)
-class Chronos3:
+class Chronos3(Forecaster):
     """Forecast with Chronos-3, whose weights are in a file."""
 
-    days: int
+    forecast_type = "chronos_3"
+    uses_inputs = True
+    # A forecast stays in the range the output was in over this long
+    lookback_days = 365
+    min_days = 3
+    recent_days = CONTEXT_DAYS
+    download = MODEL
+
     path: Path
-    min_days: int = 3
 
-    @property
-    def history_hours(self) -> int:
-        """Return how many past hours are used."""
-        return LOOKBACK_DAYS * HOURS_PER_DAY
-
-    @property
-    def horizon(self) -> int:
-        """Return how many hours are forecast."""
-        return self.days * HOURS_PER_DAY
+    @classmethod
+    def from_settings(cls, settings: Mapping[str, Any], downloads: Path) -> Self:
+        """Return the forecaster with a forecast's settings, and the folder its download is in."""
+        return cls(settings[cls.days_setting], downloads / MODEL.name)
 
     def forecast(self, problem: Problem) -> Forecast:
         """Forecast the hours after the problem's history, within the range the output has been seen in."""

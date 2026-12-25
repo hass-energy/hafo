@@ -7,12 +7,11 @@ from numpy.typing import NDArray
 
 from custom_components.hafo.calendar import HOURS_PER_DAY, Floats
 
-from .base import Forecast, Problem
+from .base import Forecast, Forecaster, Problem
 from .features import continue_from_latest, recency, rolling_mean, usual_at_hour, usual_level
 from .quantiles import quantiles_from_errors
 from .spikes import without_spikes
 
-LOOKBACK_DAYS = 365
 HALF_LIFE_DAYS = 90.0
 TREES = 100
 DEPTH = 4
@@ -27,21 +26,13 @@ type Bins = NDArray[np.int64]
 
 
 @dataclass(frozen=True)
-class BoostedTrees:
+class BoostedTrees(Forecaster):
     """Small trees fitted one after another, each to what the ones before it got wrong."""
 
-    days: int
-    min_days: int = 21
-
-    @property
-    def history_hours(self) -> int:
-        """Return how many past hours are used."""
-        return LOOKBACK_DAYS * HOURS_PER_DAY
-
-    @property
-    def horizon(self) -> int:
-        """Return how many hours are forecast."""
-        return self.days * HOURS_PER_DAY
+    forecast_type = "boosted_trees"
+    uses_inputs = True
+    lookback_days = 365
+    min_days = 21
 
     def forecast(self, problem: Problem) -> Forecast:
         """Forecast the hours after the problem's history."""
@@ -71,10 +62,10 @@ def _features(problem: Problem) -> list[Floats]:
 
 
 def _into_bins(row: Floats, known: NDArray[np.int64]) -> Bins:
-    """Return which of ``BINS`` ranges, with as many past hours each, every hour is in. Unknown ones are in the last."""
+    """Return which range each hour is in, with as many past hours in each. The last of ``BINS`` is for unknown ones."""
     seen = row[known][np.isfinite(row[known])]
     edges = np.unique(np.quantile(seen, np.linspace(0, 1, BINS)[1:-1])) if len(seen) else np.empty(0)
-    return np.searchsorted(edges, row, side="right")
+    return np.where(np.isfinite(row), np.searchsorted(edges, row, side="right"), BINS - 1)
 
 
 def _tree(bins: Bins, known: NDArray[np.int64], error: Floats, weights: Floats) -> Floats:
