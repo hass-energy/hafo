@@ -26,9 +26,10 @@ Uses Home Assistant's helper pattern for entity creation.
 Home Assistant shows it with an element that HAFO brings along.
 Its source is in `frontend/hafo-selectors/`, and is built into `custom_components/hafo/www/`.
 
-### History (`equation.py`, `history.py`)
+### History (`equation.py`, `history.py`, `stuck.py`)
 
 `equation.py` reads an equation, and `history.py` works it out from the hourly statistics of its entities.
+`stuck.py` finds the hours that only repeat a value because an entity stopped updating, and those count as unknown.
 
 ### Coordinator (`coordinator.py`)
 

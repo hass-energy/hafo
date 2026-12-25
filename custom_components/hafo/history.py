@@ -16,6 +16,7 @@ import numpy as np
 from .calendar import SECONDS_PER_HOUR, Floats, hour_time
 from .equation import Entity, EquationSyntaxError, Operator, entities_in, parse
 from .errors import ForecastError, Reason
+from .stuck import without_stuck_readings
 
 
 @dataclass(frozen=True)
@@ -49,7 +50,7 @@ async def async_get_history(
 
 
 def _read_statistics(hass: HomeAssistant, entity_ids: set[str], start: int, length: int) -> dict[str, Series]:
-    """Return the history of each entity that has any."""
+    """Return the history of each entity that has any, without readings it was stuck on."""
     begin, end = hour_time(start), hour_time(start + length)
     rows = statistics_during_period(hass, begin, end, entity_ids, "hour", None, {"mean"})
     metadata = get_metadata(hass, statistic_ids=entity_ids)
@@ -61,7 +62,7 @@ def _read_statistics(hass: HomeAssistant, entity_ids: set[str], start: int, leng
                 values[int(row.get("start", 0)) // SECONDS_PER_HOUR - start] = mean
         about = metadata[entity_id][1]
         unit = get_display_unit(hass, entity_id, about["unit_class"], about["unit_of_measurement"])
-        history[entity_id] = Series(values, unit)
+        history[entity_id] = Series(without_stuck_readings(values), unit)
     return history
 
 

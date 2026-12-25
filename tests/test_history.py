@@ -80,3 +80,14 @@ async def test_reading_the_recorder(recorded_hass: HomeAssistant) -> None:
     assert (ac.values.tolist(), ac.unit) == (pytest.approx([0.001] * 3), "kW")
     assert isinstance(broken, ForecastError)
     assert broken.translation_key == "equation_unfinished"
+
+
+async def test_readings_a_sensor_was_stuck_on_are_unknown(recorded_hass: HomeAssistant) -> None:
+    """A week of one value in five months of others isn't history to learn from."""
+    readings = np.random.default_rng(0).normal(size=24 * 150)
+    readings[2000:2168] = 1.5
+    await async_add_sensor(recorded_hass, "sensor.load", readings, name="Load")
+    start = epoch_hour(dt_util.utcnow()) - len(readings)
+    found = (await async_get_history(recorded_hass, ["sensor.load"], start, len(readings)))["sensor.load"]
+    assert isinstance(found, Series)
+    assert np.flatnonzero(np.isnan(found.values)).tolist() == list(range(2000, 2168))
