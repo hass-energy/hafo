@@ -99,6 +99,11 @@ Best when something with a forecast drives the output.
 Uses what a model from Amazon has learned from many thousands of other series.
 The most accurate on most sensors, and downloads 93 MB once.
 
+### Boosted Trees
+
+Learns steps and combinations of the time and the inputs, with many small decision trees.
+Worth trying when an effect starts suddenly, or depends on two things at once.
+
 _More forecasting engines coming soon!_
 
 ## 🎯 How It Works

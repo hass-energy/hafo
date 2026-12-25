@@ -4,12 +4,13 @@ HAFO provides forecasting algorithms that transform historical entity data into 
 
 ## Available Forecasters
 
-| Forecaster                              | How it works                                                                   | Uses inputs |
-| --------------------------------------- | ------------------------------------------------------------------------------ | ----------- |
-| [Chronos-3](chronos-3.md)               | Uses what a model from Amazon learned from many other series                   | Yes         |
-| [Regression](regression.md)             | Learns the effect of the time and of each input, and adds them up              | Yes         |
-| [Typical week](typical-week.md)         | Averages what usually happens at each hour, counting recent and like days most | No          |
-| [Repeat past days](historical-shift.md) | Copies what happened some days ago                                             | No          |
+| Forecaster                              | How it works                                                                      | Uses inputs |
+| --------------------------------------- | --------------------------------------------------------------------------------- | ----------- |
+| [Chronos-3](chronos-3.md)               | Uses what a model from Amazon learned from many other series                      | Yes         |
+| [Regression](regression.md)             | Learns the effect of the time and of each input, and adds them up                 | Yes         |
+| [Boosted trees](boosted-trees.md)       | Asks many small questions about the time and the inputs, each correcting the last | Yes         |
+| [Typical week](typical-week.md)         | Averages what usually happens at each hour, counting recent and like days most    | No          |
+| [Repeat past days](historical-shift.md) | Copies what happened some days ago                                                | No          |
 
 ## Choosing a Forecaster
 

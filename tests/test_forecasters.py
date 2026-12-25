@@ -12,6 +12,7 @@ import pytest
 from custom_components.hafo.calendar import Calendar, Floats, epoch_hour
 from custom_components.hafo.forecasters import (
     QUANTILES,
+    BoostedTrees,
     Chronos3,
     Forecaster,
     HistoricalShift,
@@ -160,7 +161,7 @@ def _error(values: Floats, truth: Floats) -> float:
     return float(np.sqrt(np.mean((values - truth) ** 2)))
 
 
-WITH_INPUTS = [pytest.param(Regression(2), id="regression")]
+WITH_INPUTS = [pytest.param(BoostedTrees(2), id="boosted_trees"), pytest.param(Regression(2), id="regression")]
 LEARNING = [pytest.param(TypicalWeek(2), id="typical_week"), *WITH_INPUTS]
 
 

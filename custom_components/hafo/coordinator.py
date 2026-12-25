@@ -17,7 +17,17 @@ from . import const
 from .calendar import HOURS_PER_DAY, Calendar, epoch_hour, hour_time
 from .const import CONF_FORECAST_DAYS, CONF_FORECAST_TYPE, CONF_HISTORY_DAYS, CONF_INPUTS, CONF_OUTPUTS, DOMAIN
 from .errors import ForecastError, Reason
-from .forecasters import QUANTILES, Chronos3, Forecaster, HistoricalShift, Problem, Regression, TypicalWeek, input_row
+from .forecasters import (
+    QUANTILES,
+    BoostedTrees,
+    Chronos3,
+    Forecaster,
+    HistoricalShift,
+    Problem,
+    Regression,
+    TypicalWeek,
+    input_row,
+)
 from .history import Series, async_get_history
 from .model import async_ensure_model, model_path
 from .published import published_forecast
@@ -59,6 +69,8 @@ def create_forecaster(hass: HomeAssistant, settings: Mapping[str, Any]) -> Forec
             return Regression(settings[CONF_FORECAST_DAYS])
         case const.FORECAST_TYPE_CHRONOS_3:
             return Chronos3(settings[CONF_FORECAST_DAYS], model_path(hass))
+        case const.FORECAST_TYPE_BOOSTED_TREES:
+            return BoostedTrees(settings[CONF_FORECAST_DAYS])
         case unknown:
             msg = f"Unknown forecast type: {unknown}"
             raise ValueError(msg)
