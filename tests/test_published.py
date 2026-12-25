@@ -169,7 +169,7 @@ async def test_only_entities_with_a_forecast_have_one(hass: HomeAssistant) -> No
     [
         pytest.param("temperature", [20.5, 21.5, np.nan], "°C", id="moments"),
         pytest.param("dew_point", [10, 10, np.nan], "°C", id="unit-of-another-name"),
-        pytest.param("precipitation", [0, 2, 4], "mm", id="whole-hours"),
+        pytest.param("precipitation", [0, 2, 4], "mm/h", id="whole-hours"),
         pytest.param("humidity", [50, 50, np.nan], "%", id="share"),
     ],
 )
@@ -199,5 +199,10 @@ async def test_weather_entities_without_a_forecast(hass: HomeAssistant) -> None:
     """They are left out when they don't have the value, any hours, or an entity at all."""
     assert await async_get_forecasts(hass, ["weather.home.temperature"], START, 3) == {}
     await async_add_weather(hass, None)
-    names = ["weather.home.temperature", "weather.home.precipitation", "weather.gone.temperature"]
+    names = [
+        "weather.home.temperature",
+        "weather.home.precipitation",
+        "weather.gone.temperature",
+        "weather.my__home.temperature",
+    ]
     assert await async_get_forecasts(hass, names, START, 3) == {}

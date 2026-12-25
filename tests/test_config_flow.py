@@ -11,7 +11,7 @@ from custom_components.hafo.const import DOMAIN
 from custom_components.hafo.coordinator import create_forecaster
 from custom_components.hafo.forecasters import FORECASTERS
 
-from .recorder import ADVANCED, async_add_sensor, async_setup_forecast
+from .recorder import ADVANCED, NOW, async_add_sensor, async_setup_forecast
 
 EQUATION = "sensor.load - sensor.ac"
 
@@ -88,6 +88,19 @@ async def test_outputs_that_cannot_be_forecast(hass: HomeAssistant, outputs: lis
     assert (form["type"], form["errors"]) == (FlowResultType.FORM, {"outputs": "equation"})
     assert form["description_placeholders"] == {"problem": problem}
     assert form["data_schema"]({}) == {"outputs": outputs, "history_days": 3, "advanced": ADVANCED}
+
+
+async def test_an_input_that_is_entered_twice(hass: HomeAssistant) -> None:
+    """It is kept once, with the forecasts of both."""
+    hass.states.async_set("sensor.ac", "1", {"unit_of_measurement": "W", "forecast": [{"time": NOW, "value": 1}]})
+    inputs = [
+        {"equation": "sensor.ac", "forecasts": ["sensor.ac", ""]},
+        {"equation": " "},
+        {"equation": "sensor.ac ", "forecasts": ["sensor.ac * 2", "sensor.ac"]},
+    ]
+    created = await _create(hass, {"outputs": ["sensor.load"], "forecast_days": 1, "inputs": inputs}, "regression")
+    await hass.async_block_till_done()
+    assert created["data"]["inputs"] == [{"equation": "sensor.ac", "forecasts": ["sensor.ac", "sensor.ac * 2"]}]
 
 
 async def test_limits_that_cross(hass: HomeAssistant) -> None:

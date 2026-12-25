@@ -40,10 +40,12 @@ function idsOf(hass: SelectorHass, entityId: string): string[] {
   );
 }
 
-/** Return whether an ID stands for an entity that there is. */
+/** Return whether an ID stands for an entity that there is, and is complete. */
 export function isKnown(hass: SelectorHass | null, id: string): boolean {
   const [domain, name, value] = id.split(".");
-  return (domain === WEATHER) === (value !== undefined) && `${domain}.${name}` in (hass?.states ?? {});
+  const isComplete =
+    domain === WEATHER ? [...WEATHER_VALUES, ...WEATHER_ONLY_FORECAST].includes(value ?? "") : value === undefined;
+  return isComplete && `${domain}.${name}` in (hass?.states ?? {});
 }
 
 /** Describe an entity by its friendly name, or by its ID when it has none. */

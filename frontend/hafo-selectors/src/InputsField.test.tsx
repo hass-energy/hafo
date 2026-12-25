@@ -73,6 +73,17 @@ describe("a weather entity", () => {
     expect(optionTexts(field)).toEqual(["Home humidity", "Home precipitation", "Home precipitation probability"]);
   });
 
+  it("is searched for by its ID until that is complete", () => {
+    const field = show([{ equation: "sensor.a", forecasts: [] }]);
+    const box = get<HTMLInputElement>(field.root, ".nested input");
+    type(box, "weather.home.");
+    expect(optionTexts(field)).toEqual(["Home temperature", "Home precipitation", "Home precipitation probability"]);
+    type(box, "weather.home.te");
+    expect(optionTexts(field)).toEqual(["Home temperature"]);
+    type(box, "weather.home.temperature");
+    expect(optionTexts(field)).toEqual([]);
+  });
+
   it("goes by its ID while there is no such entity", () => {
     const field = show([{ equation: "sensor.a", forecasts: ["weather.gone.temperature"] }], { hass: null });
     expect(get(field.root, ".nested .note").textContent).toBe("weather.gone.temperature");
