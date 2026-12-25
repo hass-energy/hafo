@@ -46,6 +46,11 @@ Common issues and solutions for HAFO.
 
     - **Solution**: Check that every entity in the output was available during the history period.
 
+4. **A stuck sensor**: An entity went on reporting the same value for days.
+
+    - **Solution**: Wait. Once a sensor has four months of history, HAFO recognizes such times and leaves them out.
+        Until then the forecast gets better as they are further in the past.
+
 ## Sensor Not Updating
 
 **Symptom**: The `last_forecast_update` attribute is stale.
