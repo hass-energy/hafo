@@ -35,6 +35,7 @@ This is the share that was, in 240 past forecasts of 48 hours for sensors of one
 
 | Forecaster                                          | Inside the range |
 | --------------------------------------------------- | ---------------: |
+| [Typical week](forecasters/typical-week.md)         |              76% |
 | [Repeat past days](forecasters/historical-shift.md) |              74% |
 
 !!! warning "A whole day is rarely at one end"

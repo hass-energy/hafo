@@ -11,15 +11,19 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     ATTR_FORECAST,
-    ATTR_HISTORY_DAYS,
     ATTR_INTERPOLATION_MODE,
     ATTR_LAST_UPDATED,
     ATTR_OUTPUT,
+    CONF_FORECAST_DAYS,
+    CONF_FORECAST_TYPE,
     CONF_HISTORY_DAYS,
     INTERPOLATION_MODE_PREVIOUS,
 )
 from .coordinator import ForecastCoordinator, HafoConfigEntry
 from .equation import entities_in, with_names
+
+# Settings that are attributes of the sensors too
+SHOWN_SETTINGS = (CONF_FORECAST_TYPE, CONF_HISTORY_DAYS, CONF_FORECAST_DAYS)
 
 
 async def async_setup_entry(
@@ -74,10 +78,11 @@ class HafoForecastSensor(CoordinatorEntity[ForecastCoordinator], SensorEntity):
         self._attr_native_value = (begun[-1] if begun else result.forecast[0]).value
         self._attr_native_unit_of_measurement = result.unit
         self._attr_device_class = self._device_class(result.unit)
+        settings = self.coordinator.settings
         # HAEO reads the forecast in this format
         self._attr_extra_state_attributes = {
             ATTR_OUTPUT: self._output,
-            ATTR_HISTORY_DAYS: self.coordinator.settings[CONF_HISTORY_DAYS],
+            **{key: settings[key] for key in SHOWN_SETTINGS if key in settings},
             ATTR_LAST_UPDATED: result.generated_at.isoformat(),
             ATTR_INTERPOLATION_MODE: INTERPOLATION_MODE_PREVIOUS,
             ATTR_FORECAST: [

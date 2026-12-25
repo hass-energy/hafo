@@ -44,3 +44,10 @@ def quantiles_from_errors(values: Floats, fitted: Floats, problem: Problem) -> F
         offsets[:, at] = np.quantile(relative[near] if near.any() else relative, _SHARES)
     seen = problem.output[np.isfinite(problem.output)]
     return np.clip(values + offsets[:, ahead] * usual_size(values), seen.min(), seen.max())
+
+
+def quantiles_of(outcomes: Floats, weights: Floats) -> Floats:
+    """Return each of ``QUANTILES`` of outcomes that count by their weights."""
+    if len(outcomes) < MIN_OUTCOMES:
+        return np.full(len(QUANTILES), np.nan)
+    return np.quantile(outcomes, _SHARES, weights=weights, method="inverted_cdf").astype(np.float64)

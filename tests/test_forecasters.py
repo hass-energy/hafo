@@ -9,7 +9,9 @@ import numpy as np
 import pytest
 
 from custom_components.hafo.calendar import Calendar, Floats, epoch_hour
-from custom_components.hafo.forecasters import QUANTILES, HistoricalShift, Problem
+from custom_components.hafo.forecasters import QUANTILES, Forecaster, Problem
+from custom_components.hafo.forecasters.historical_shift import HistoricalShift
+from custom_components.hafo.forecasters.typical_week import TypicalWeek
 
 SYDNEY = ZoneInfo("Australia/Sydney")
 
@@ -58,9 +60,11 @@ START = 495_000
 HISTORY = 24 * 120
 CALENDAR = Calendar.build(START, HISTORY + 48)
 RANDOM = np.random.default_rng(0)
+LOAD = 1.0 + 1.5 * (np.abs(CALENDAR.hour - 18) <= 2) + 0.5 * CALENDAR.weekend
 # An output that is higher in the evening, and then also harder to forecast
 EVENING = np.abs(CALENDAR.hour - 18) <= 2
-NOISY = 2.0 + 2.0 * EVENING + (0.1 + 0.4 * EVENING) * RANDOM.normal(size=len(CALENDAR))
+NOISE = 0.1 + 0.4 * EVENING
+NOISY = 2.0 + 2.0 * EVENING + NOISE * RANDOM.normal(size=len(CALENDAR))
 
 
 def _repeated(output: Floats, quantile: float) -> float:
@@ -118,3 +122,58 @@ def test_hours_that_were_never_compared_use_the_errors_of_all() -> None:
     output = np.where((np.arange(HISTORY) < HISTORY - 24) & (CALENDAR.hour[:HISTORY] > 8), np.nan, NOISY[:HISTORY])
     quantiles = HistoricalShift(1).forecast(Problem(Calendar(START, CALENDAR.times[: HISTORY + 24]), output)).quantiles
     assert np.isfinite(quantiles).all()
+
+
+def _forecast(forecaster: Forecaster, output: Floats) -> Floats:
+    return forecaster.forecast(Problem(CALENDAR, output)).values
+
+
+def _error(values: Floats, truth: Floats) -> float:
+    return float(np.sqrt(np.mean((values - truth) ** 2)))
+
+
+LEARNING = [pytest.param(TypicalWeek(2), id="typical_week")]
+
+
+@pytest.mark.parametrize("forecaster", LEARNING)
+def test_learns_a_daily_and_weekly_pattern(forecaster: Forecaster) -> None:
+    """The evening peak and the higher weekends are picked up."""
+    assert _error(_forecast(forecaster, LOAD[:HISTORY]), LOAD[HISTORY:]) < 0.2
+
+
+@pytest.mark.parametrize("forecaster", LEARNING)
+def test_gaps_are_left_out_of_what_is_learned(forecaster: Forecaster) -> None:
+    """Missing hours, including the latest ones and a lost month, don't end up in the forecast."""
+    output = LOAD[:HISTORY].copy()
+    output[1000:1700] = np.nan
+    output[::13] = np.nan
+    output[-6:] = np.nan
+    values = _forecast(forecaster, output)
+    assert np.isfinite(values).all()
+    assert _error(values, LOAD[HISTORY:]) < 0.35
+
+
+def test_typical_week_leaves_out_hours_it_never_saw() -> None:
+    """With half a day of readings, only that half is forecast."""
+    output = np.full(HISTORY, np.nan)
+    output[-12:] = 1.0
+    values = _forecast(TypicalWeek(2), output)
+    assert np.isfinite(values).tolist() == [False] * 12 + [True] * 12 + [False] * 12 + [True] * 12
+
+
+@pytest.mark.parametrize("forecaster", LEARNING)
+def test_the_range_is_that_of_the_output(forecaster: Forecaster) -> None:
+    """Each quantile is where the randomness of the output puts it."""
+    quantiles = forecaster.forecast(Problem(CALENDAR, NOISY[:HISTORY])).quantiles
+    for row, deviations in zip(quantiles, (-1.28, 0, 1.28), strict=True):
+        expected = (2.0 + 2.0 * EVENING + deviations * NOISE)[HISTORY:]
+        assert np.abs((row - expected) / NOISE[HISTORY:]).mean() < 0.35
+
+
+@pytest.mark.parametrize("forecaster", LEARNING)
+def test_no_range_from_a_few_readings(forecaster: Forecaster) -> None:
+    """Three days say something about what to expect, but not about how sure that is."""
+    output = np.where(np.arange(HISTORY) < HISTORY - 72, np.nan, NOISY[:HISTORY])
+    forecast = forecaster.forecast(Problem(CALENDAR, output))
+    assert np.isfinite(forecast.values).all()
+    assert np.isnan(forecast.quantiles).all()

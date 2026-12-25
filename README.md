@@ -84,6 +84,11 @@ Best for data with repeating patterns (daily, weekly cycles).
 - Fetches hourly statistics from the recorder
 - Shifts data forward by configurable number of days
 
+### Typical Week
+
+Averages what usually happens at each hour of the day, counting recent days and days of the same kind most.
+Best for anything with a daily rhythm.
+
 _More forecasting engines coming soon!_
 
 ## 🎯 How It Works

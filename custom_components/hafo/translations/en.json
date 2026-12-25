@@ -4,9 +4,19 @@
     "step": {
       "user": {
         "title": "Create Forecast Helper",
-        "description": "Create forecast sensors that shift historical data forward to predict future values. If there is no box for the outputs, reload this page, twice if needed, and start again.",
-        "data": { "history_days": "History days", "outputs": "Outputs" },
+        "description": "How to forecast.",
+        "menu_option_descriptions": {
+          "historical_shift": "Copies what happened some days ago.",
+          "typical_week": "Averages what usually happens at each hour, counting recent and like days most."
+        },
+        "menu_options": { "historical_shift": "Repeat past days", "typical_week": "Typical week" }
+      },
+      "settings": {
+        "title": "Create Forecast Helper",
+        "description": "If there is no box for the outputs, reload this page, twice if needed, and start again.",
+        "data": { "forecast_days": "Forecast days", "history_days": "History days", "outputs": "Outputs" },
         "data_description": {
+          "forecast_days": "How many days ahead to forecast.",
           "history_days": "How many days ago to repeat. The forecast reaches the same number of days ahead.",
           "outputs": "What to forecast. Type part of a name to find an entity, or write an equation of several with + - * / and parentheses, such as the house's load minus the air conditioner."
         }
@@ -19,8 +29,9 @@
     "step": {
       "init": {
         "title": "Configure Forecast Helper",
-        "data": { "history_days": "History days", "outputs": "Outputs" },
+        "data": { "forecast_days": "Forecast days", "history_days": "History days", "outputs": "Outputs" },
         "data_description": {
+          "forecast_days": "How many days ahead to forecast.",
           "history_days": "How many days ago to repeat. The forecast reaches the same number of days ahead.",
           "outputs": "What to forecast. Type part of a name to find an entity, or write an equation of several with + - * / and parentheses, such as the house's load minus the air conditioner."
         }

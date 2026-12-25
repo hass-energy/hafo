@@ -10,6 +10,7 @@ from numpy.typing import NDArray
 
 SECONDS_PER_HOUR = 3600
 HOURS_PER_DAY = 24
+SATURDAY = 5
 
 
 def epoch_hour(time: datetime) -> int:
@@ -48,6 +49,11 @@ class Calendar:
     def hour(self) -> NDArray[np.int64]:
         """Return the hour of the day of each hour."""
         return np.array([time.hour for time in self.times], dtype=np.int64)
+
+    @cached_property
+    def weekend(self) -> NDArray[np.bool_]:
+        """Return which hours are on a Saturday or Sunday."""
+        return np.array([time.weekday() >= SATURDAY for time in self.times], dtype=np.bool_)
 
     @cached_property
     def _wall(self) -> NDArray[np.int64]:

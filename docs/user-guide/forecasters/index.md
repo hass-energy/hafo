@@ -4,22 +4,15 @@ HAFO provides forecasting algorithms that transform historical entity data into 
 
 ## Available Forecasters
 
-### [Historical Shift](historical-shift.md)
-
-The primary forecasting algorithm that shifts historical data forward in time.
-
-- Fetches hourly statistics from the recorder
-- Shifts timestamps forward by N days
-- Cycles the pattern to fill the forecast horizon
+| Forecaster                              | How it works                                                                   |
+| --------------------------------------- | ------------------------------------------------------------------------------ |
+| [Repeat past days](historical-shift.md) | Copies what happened some days ago                                             |
+| [Typical week](typical-week.md)         | Averages what usually happens at each hour, counting recent and like days most |
 
 ## Choosing a Forecaster
 
-Currently, HAFO offers one forecasting algorithm.
-Future versions may include additional algorithms such as:
-
-- Weighted moving averages
-- Seasonal decomposition
-- Machine learning models
+Choose Typical week for anything with a daily rhythm.
+Choose Repeat past days when you want to see exactly what a forecast came from.
 
 ## How Forecasts Work
 
@@ -27,7 +20,6 @@ All forecasters in HAFO follow a similar pattern:
 
 1. **Data Collection**: Fetch historical data from the recorder
 2. **Transformation**: Apply the forecasting algorithm
-3. **Horizon Filling**: Extend the forecast to cover the desired time range
-4. **Output**: Provide the forecast and its [likely range](../likely-range.md) as sensor attributes
+3. **Output**: Provide the forecast and its [likely range](../likely-range.md) as sensor attributes
 
 The forecast is refreshed hourly to incorporate new data.

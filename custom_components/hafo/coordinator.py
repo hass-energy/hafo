@@ -15,9 +15,9 @@ from homeassistant.util import dt as dt_util
 import numpy as np
 
 from .calendar import Calendar, epoch_hour, hour_time
-from .const import CONF_FORECAST_TYPE, CONF_HISTORY_DAYS, CONF_OUTPUTS, DOMAIN, FORECAST_TYPE_HISTORICAL_SHIFT
+from .const import CONF_FORECAST_TYPE, CONF_OUTPUTS, DOMAIN
 from .errors import ForecastError, Reason
-from .forecasters import QUANTILES, Forecaster, HistoricalShift, Problem
+from .forecasters import FORECASTERS, QUANTILES, Forecaster, Problem
 from .history import async_get_history
 
 _LOGGER = logging.getLogger(__name__)
@@ -49,10 +49,11 @@ class ForecastResult:
 
 def create_forecaster(settings: Mapping[str, Any]) -> Forecaster:
     """Return the forecaster a forecast's settings ask for."""
-    if settings[CONF_FORECAST_TYPE] == FORECAST_TYPE_HISTORICAL_SHIFT:
-        return HistoricalShift(settings[CONF_HISTORY_DAYS])
-    msg = f"Unknown forecast type: {settings[CONF_FORECAST_TYPE]}"
-    raise ValueError(msg)
+    forecast_type = settings[CONF_FORECAST_TYPE]
+    if forecast_type not in FORECASTERS:
+        msg = f"Unknown forecast type: {forecast_type}"
+        raise ValueError(msg)
+    return FORECASTERS[forecast_type].from_settings(settings)
 
 
 class ForecastCoordinator(DataUpdateCoordinator[dict[str, ForecastResult]]):

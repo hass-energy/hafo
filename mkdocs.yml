@@ -131,6 +131,7 @@ nav:
       - Forecasters:
           - user-guide/forecasters/index.md
           - Historical Shift: user-guide/forecasters/historical-shift.md
+          - Typical Week: user-guide/forecasters/typical-week.md
       - Likely range: user-guide/likely-range.md
       - Troubleshooting: user-guide/troubleshooting.md
       - Removal: user-guide/removal.md

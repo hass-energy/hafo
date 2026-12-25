@@ -8,12 +8,11 @@ DOMAIN: Final = "hafo"
 CONF_FORECAST_TYPE: Final = "forecast_type"
 CONF_OUTPUTS: Final = "outputs"
 CONF_HISTORY_DAYS: Final = "history_days"
-
-# Forecast types
-FORECAST_TYPE_HISTORICAL_SHIFT: Final = "historical_shift"
+CONF_FORECAST_DAYS: Final = "forecast_days"
 
 # Default values
 DEFAULT_HISTORY_DAYS: Final = 7
+DEFAULT_FORECAST_DAYS: Final = 3
 
 # The entities that have the hourly statistics forecasts are made from
 EQUATION_DOMAINS: Final = ("sensor",)
@@ -22,7 +21,6 @@ EQUATION_DOMAINS: Final = ("sensor",)
 ATTR_FORECAST: Final = "forecast"
 ATTR_LAST_UPDATED: Final = "last_forecast_update"
 ATTR_OUTPUT: Final = "output"
-ATTR_HISTORY_DAYS: Final = "history_days"
 ATTR_INTERPOLATION_MODE: Final = "interpolation_mode"
 
 # Each forecast value is the average over the hour it starts, so it holds until the next point
