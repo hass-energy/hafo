@@ -16,7 +16,8 @@ It supports multiple forecasting engines that can be selected when creating a fo
 
 The integration follows a simple helper architecture:
 
-- **Forecasters layer** (`forecasters/`): Forecasting engines (historical shift, etc.)
+- **Forecasters** (`forecasters/`): Forecasting engines on arrays of hourly values (historical shift, etc.)
+- **History** (`equation.py`, `history.py`): Works out equations of entities from the recorder
 - **Coordinator** (`coordinator.py`): Orchestrates data loading and forecast generation
 - **Sensors** (`sensor.py`): Expose forecast results to Home Assistant
 - **Config flow** (`config_flow.py`): Helper-based configuration for forecast creation
@@ -26,10 +27,12 @@ The integration follows a simple helper architecture:
 ```
 custom_components/hafo/     # Home Assistant integration
 ├── forecasters/            # Forecasting engines
+├── www/                    # Built from frontend/, never edited by hand
 ├── translations/           # i18n strings (en.json)
 └── *.py                    # Core integration files
 tests/                      # Test suite
-├── forecasters/            # Forecaster unit tests
+├── recorder.py             # Fills the recorder with history
+frontend/                   # Source of the form elements
 docs/                       # Documentation
 ```
 

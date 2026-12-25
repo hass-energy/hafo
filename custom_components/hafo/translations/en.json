@@ -4,27 +4,47 @@
     "step": {
       "user": {
         "title": "Create Forecast Helper",
-        "description": "Create a forecast sensor that shifts historical data forward to predict future values.",
-        "data": { "forecast_type": "Forecast type", "history_days": "History days", "source_entity": "Source entity" },
+        "description": "Create forecast sensors that shift historical data forward to predict future values. If there is no box for the outputs, reload this page, twice if needed, and start again.",
+        "data": { "history_days": "History days", "outputs": "Outputs" },
         "data_description": {
-          "forecast_type": "The forecasting algorithm to use",
-          "history_days": "Number of days of history to fetch and shift forward (1-30)",
-          "source_entity": "The sensor entity to generate a forecast for"
+          "history_days": "How many days ago to repeat. The forecast reaches the same number of days ahead.",
+          "outputs": "What to forecast. Type part of a name to find an entity, or write an equation of several with + - * / and parentheses, such as the house's load minus the air conditioner."
         }
       }
     },
-    "error": { "entity_not_found": "The selected entity was not found" },
-    "abort": { "already_configured": "A forecast helper for this entity already exists" }
+    "error": { "equation": "{problem}" },
+    "abort": { "already_configured": "A forecast helper with the same settings already exists" }
   },
   "options": {
     "step": {
       "init": {
         "title": "Configure Forecast Helper",
-        "description": "Adjust the forecast settings",
-        "data": { "history_days": "History days" },
-        "data_description": { "history_days": "Number of days of history to fetch and shift forward (1-30)" }
+        "data": { "history_days": "History days", "outputs": "Outputs" },
+        "data_description": {
+          "history_days": "How many days ago to repeat. The forecast reaches the same number of days ahead.",
+          "outputs": "What to forecast. Type part of a name to find an entity, or write an equation of several with + - * / and parentheses, such as the house's load minus the air conditioner."
+        }
       }
-    }
+    },
+    "error": { "equation": "{problem}" }
   },
-  "entity": { "sensor": { "forecast": { "name": "Forecast" } } }
+  "exceptions": {
+    "equation_no_entity": { "message": "The equation needs at least one entity." },
+    "equation_too_deep": { "message": "The equation has too many parentheses inside one another." },
+    "equation_unexpected": { "message": "“{text}” is out of place in the equation." },
+    "equation_unfinished": { "message": "The equation isn't finished." },
+    "incompatible_units": { "message": "The equation combines {first} with {second}, which don't go together." },
+    "no_history": { "message": "The recorder has no hourly statistics for {entity}." },
+    "no_outputs": { "message": "Add at least one output." }
+  },
+  "selector": {
+    "entities": {
+      "options": {
+        "more_matches": "Showing the first {shown} of {count}. Type to narrow the list.",
+        "no_matches": "No matching entities",
+        "search_placeholder": "Search by name or entity ID"
+      }
+    },
+    "equations": { "options": { "remove": "Remove {name}" } }
+  }
 }

@@ -120,9 +120,8 @@ See the [HAEO documentation](https://haeo.io/) for details on energy optimizatio
 2. Click **Create Helper**
 3. Search for **Forecast** and select it
 4. Configure your forecast helper:
-    - **Source Entity**: The sensor to generate a forecast for
-    - **History Days**: Number of days of history to use (for historical forecasters)
-    - **Forecast Type**: The forecasting engine to use
+    - **Outputs**: The sensors to forecast, or equations of several, such as the house's load minus the air conditioner
+    - **History Days**: How many days ago to repeat
 
 ## 📊 Forecast Data Format
 
@@ -131,7 +130,7 @@ The sensor provides forecast data in HAEO-compatible format:
 ```yaml
 state: 2.5 # Current/nearest forecast value
 attributes:
-  source_entity: sensor.home_power
+  output: sensor.home_power
   history_days: 7
   last_forecast_update: '2025-01-15T10:00:00+00:00'
   forecast:

@@ -1,0 +1,14 @@
+{
+  "entities": {
+    "options": {
+      "more_matches": "Showing the first {shown} of {count}. Type to narrow the list.",
+      "no_matches": "No matching entities",
+      "search_placeholder": "Search by name or entity ID"
+    }
+  },
+  "equations": {
+    "options": {
+      "remove": "Remove {name}"
+    }
+  }
+}

@@ -1,8 +1,14 @@
 """Test configuration and fixtures for HAFO."""
 
+from collections.abc import AsyncGenerator
 from logging import config as logging_config_module
 
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.components.recorder.core import Recorder
+from homeassistant.core import HomeAssistant
 import pytest
+
+from .recorder import NOW
 
 # Enable custom component for testing
 pytest_plugins = ["pytest_homeassistant_custom_component"]
@@ -44,3 +50,14 @@ def configure_logging() -> None:
         },
     }
     logging_config_module.dictConfig(logging_config)
+
+
+@pytest.fixture
+async def recorded_hass(
+    recorder_mock: Recorder, enable_custom_integrations: None, hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> AsyncGenerator[HomeAssistant]:
+    """Provide Home Assistant with a recorder, at a fixed time."""
+    freezer.move_to(NOW)
+    yield hass
+    # A query that is still running when the recorder closes its database crashes Python
+    await hass.async_block_till_done(wait_background_tasks=True)

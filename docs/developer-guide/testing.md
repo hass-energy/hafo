@@ -25,20 +25,13 @@ uv run pytest tests/test_forecasters.py
 Run a specific test:
 
 ```bash
-uv run pytest tests/test_forecasters.py::TestHistoricalShiftForecaster::test_shift_history
+uv run pytest tests/test_forecasters.py::test_shift_leaves_out_hours_without_a_reading
 ```
 
-## Test Structure
+Test the form's elements, from `frontend/hafo-selectors/`:
 
-```
-tests/
-├── conftest.py              # Shared fixtures
-├── test_init.py             # Integration setup/unload tests
-├── test_config_flow.py      # Config flow tests
-├── test_coordinator.py      # Coordinator tests
-├── test_sensor.py           # Sensor entity tests
-└── forecasters/
-    └── test_historical_shift.py  # Forecaster algorithm tests
+```bash
+npm run check
 ```
 
 ## Writing Tests
@@ -53,25 +46,15 @@ async def test_something(hass: HomeAssistant) -> None:
     # Test code here
 ```
 
-### Mocking the Recorder
+### Filling the Recorder
 
-Mock the recorder statistics for testing:
+`tests/recorder.py` gives sensors history in an in-memory recorder.
+Request the `recorded_hass` fixture before anything that uses `hass`, as the recorder has to be set up first.
 
 ```python
-from unittest.mock import patch
-
-
-async def test_forecast(hass: HomeAssistant) -> None:
-    mock_stats = [
-        {"start": datetime(2024, 1, 1, 10, 0, 0, tzinfo=UTC), "mean": 2.0},
-    ]
-
-    with patch(
-        "custom_components.hafo.forecasters.historical_shift.get_statistics_for_sensor",
-        return_value=mock_stats,
-    ):
-        # Test code here
-        pass
+async def test_forecast(recorded_hass: HomeAssistant) -> None:
+    await async_add_sensor(recorded_hass, "sensor.load", [2.0] * 200, name="Load")
+    entry = await async_setup_forecast(recorded_hass, ["sensor.load"])
 ```
 
 ### Test Categories

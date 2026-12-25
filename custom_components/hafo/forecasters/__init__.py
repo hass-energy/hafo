@@ -1,5 +1,6 @@
-"""Forecasters package for Home Assistant Forecaster."""
+"""The ways of forecasting, each working on hourly values."""
 
-from .historical_shift import ForecastPoint, ForecastResult, HistoricalShiftForecaster
+from .base import Forecaster, Problem
+from .historical_shift import HistoricalShift
 
-__all__ = ["ForecastPoint", "ForecastResult", "HistoricalShiftForecaster"]
+__all__ = ["Forecaster", "HistoricalShift", "Problem"]

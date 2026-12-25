@@ -1,11 +1,10 @@
 """Sensor platform for Home Assistant Forecaster."""
 
-import logging
-from typing import Any
-
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.components.sensor.const import DEVICE_CLASS_UNITS
+from homeassistant.const import ATTR_DEVICE_CLASS
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
@@ -15,148 +14,82 @@ from .const import (
     ATTR_HISTORY_DAYS,
     ATTR_INTERPOLATION_MODE,
     ATTR_LAST_UPDATED,
-    ATTR_SOURCE_ENTITY,
-    CONF_SOURCE_DEVICE_CLASS,
-    CONF_SOURCE_UNIT,
+    ATTR_OUTPUT,
+    CONF_HISTORY_DAYS,
     INTERPOLATION_MODE_PREVIOUS,
 )
-from .coordinator import ForecasterCoordinator
-from .forecasters.historical_shift import ForecastResult
-
-_LOGGER = logging.getLogger(__name__)
+from .coordinator import ForecastCoordinator, HafoConfigEntry
+from .equation import entities_in, with_names
 
 
 async def async_setup_entry(
-    hass: HomeAssistant,  # noqa: ARG001
-    entry: ConfigEntry,
+    hass: HomeAssistant,
+    entry: HafoConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up HAFO sensors based on a config entry."""
-    coordinator: ForecasterCoordinator = entry.runtime_data
+    """Set up a sensor for each output, and remove those of outputs that are gone."""
+    coordinator = entry.runtime_data
+    sensors = [HafoForecastSensor(coordinator, output) for output in coordinator.outputs]
+    registry = er.async_get(hass)
+    for known in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if known.unique_id not in {sensor.unique_id for sensor in sensors}:
+            registry.async_remove(known.entity_id)
+    async_add_entities(sensors)
 
-    entities: list[SensorEntity] = [
-        HafoForecastSensor(coordinator),
-    ]
 
-    async_add_entities(entities)
-
-
-class HafoForecastSensor(CoordinatorEntity[ForecasterCoordinator], SensorEntity):
-    """Sensor that provides forecast data from historical statistics."""
+class HafoForecastSensor(CoordinatorEntity[ForecastCoordinator], SensorEntity):
+    """Sensor that provides the forecast of one output."""
 
     _attr_state_class = SensorStateClass.MEASUREMENT
-
+    _attr_icon = "mdi:crystal-ball"
     # The whole series changes every hour and is far larger than the recorder keeps
     _unrecorded_attributes = frozenset({ATTR_FORECAST})
 
-    def __init__(self, coordinator: ForecasterCoordinator) -> None:
-        """Initialize the forecast sensor.
-
-        Args:
-            coordinator: The data update coordinator
-
-        """
+    def __init__(self, coordinator: ForecastCoordinator, output: str) -> None:
+        """Initialize the forecast sensor of an output."""
         super().__init__(coordinator)
-
-        # Set up entity attributes
-        self._attr_unique_id = f"{coordinator.entry.entry_id}_forecast"
-        self._attr_name = f"{coordinator.entry.title} Forecast"
-        self._attr_icon = "mdi:crystal-ball"
-
-        self._source_entity = coordinator.source_entity
-
-        # Load stored unit/device_class from config entry (survives restarts)
-        self._load_stored_source_attributes()
-
-        # Try to update from source entity if available
-        self._update_from_source_entity()
-
-    def _load_stored_source_attributes(self) -> None:
-        """Load stored unit and device class from config entry."""
-        entry = self.coordinator.entry
-        if stored_unit := entry.data.get(CONF_SOURCE_UNIT):
-            self._attr_native_unit_of_measurement = stored_unit
-        if stored_device_class := entry.data.get(CONF_SOURCE_DEVICE_CLASS):
-            try:
-                self._attr_device_class = SensorDeviceClass(stored_device_class)
-            except ValueError:
-                _LOGGER.warning("Invalid stored device class: %s", stored_device_class)
-
-    def _update_from_source_entity(self) -> None:
-        """Update sensor attributes from the source entity and persist them."""
-        source_state = self.coordinator.hass.states.get(self._source_entity)
-        if not source_state:
-            return
-
-        unit = source_state.attributes.get("unit_of_measurement")
-        device_class = source_state.attributes.get("device_class")
-
-        # Update attributes if present
-        if unit:
-            self._attr_native_unit_of_measurement = unit
-        if device_class:
-            self._attr_device_class = device_class
-
-        # Check if we need to update the stored values in config entry
-        entry = self.coordinator.entry
-        stored_unit = entry.data.get(CONF_SOURCE_UNIT)
-        stored_device_class = entry.data.get(CONF_SOURCE_DEVICE_CLASS)
-
-        if unit != stored_unit or device_class != stored_device_class:
-            # Update the config entry with new values
-            new_data = {**entry.data}
-            if unit:
-                new_data[CONF_SOURCE_UNIT] = unit
-            if device_class:
-                new_data[CONF_SOURCE_DEVICE_CLASS] = device_class
-
-            self.coordinator.hass.config_entries.async_update_entry(entry, data=new_data)
+        self._output = output
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_{output}"
+        self._update()
 
     @property
-    def native_value(self) -> float | None:  # type: ignore[override]
-        """Return the forecast for the current hour, or the nearest one when none covers it."""
-        result = self.coordinator.data
-        if result is None or not result.forecast:
-            return None
-
-        now = dt_util.now()
-        started = [point for point in result.forecast if point.time <= now]
-        return started[-1].value if started else result.forecast[0].value
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:  # type: ignore[override]
-        """Return additional state attributes including the full forecast."""
-        result = self.coordinator.data
-
-        attrs: dict[str, Any] = {
-            ATTR_SOURCE_ENTITY: self._source_entity,
-            ATTR_HISTORY_DAYS: self.coordinator.history_days,
-        }
-
-        if result is not None:
-            attrs[ATTR_LAST_UPDATED] = result.generated_at.isoformat()
-            attrs[ATTR_INTERPOLATION_MODE] = INTERPOLATION_MODE_PREVIOUS
-            attrs[ATTR_FORECAST] = self._format_forecast(result)
-
-        return attrs
-
-    def _format_forecast(self, result: ForecastResult) -> list[dict[str, Any]]:
-        """Format the forecast for the state attribute.
-
-        Returns forecast in HAEO-compatible format:
-        [{"time": "ISO8601", "value": float}, ...]
-        """
-        return [
-            {
-                "time": point.time.isoformat(),
-                "value": point.value,
-            }
-            for point in result.forecast
-        ]
+    def available(self) -> bool:
+        """Return whether the output was forecast."""
+        return super().available and self._output in self.coordinator.data
 
     @callback
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
-        # Update attributes from source entity in case they changed
-        self._update_from_source_entity()
+        self._update()
         super()._handle_coordinator_update()
+
+    def _update(self) -> None:
+        """Set the sensor's name, state and attributes from the latest forecast."""
+        self._attr_name = f"{with_names(self.coordinator.hass, self._output)} Forecast"
+        result = self.coordinator.data.get(self._output)
+        if result is None:
+            return
+        now = dt_util.now()
+        begun = [point for point in result.forecast if point.time <= now]
+        self._attr_native_value = (begun[-1] if begun else result.forecast[0]).value
+        self._attr_native_unit_of_measurement = result.unit
+        self._attr_device_class = self._device_class(result.unit)
+        # HAEO reads the forecast in this format
+        self._attr_extra_state_attributes = {
+            ATTR_OUTPUT: self._output,
+            ATTR_HISTORY_DAYS: self.coordinator.settings[CONF_HISTORY_DAYS],
+            ATTR_LAST_UPDATED: result.generated_at.isoformat(),
+            ATTR_INTERPOLATION_MODE: INTERPOLATION_MODE_PREVIOUS,
+            ATTR_FORECAST: [{"time": point.time.isoformat(), "value": point.value} for point in result.forecast],
+        }
+
+    def _device_class(self, unit: str | None) -> SensorDeviceClass | None:
+        """Return the device class the output's entities share, when it can be in the forecast's unit."""
+        states = [self.coordinator.hass.states.get(entity_id) for entity_id in entities_in(self._output)]
+        classes = {state.attributes.get(ATTR_DEVICE_CLASS) if state else None for state in states}
+        try:
+            device_class = SensorDeviceClass(classes.pop()) if len(classes) == 1 else None
+        except ValueError:
+            return None
+        allowed = DEVICE_CLASS_UNITS.get(device_class) if device_class else None
+        return device_class if allowed is None or unit in allowed else None
