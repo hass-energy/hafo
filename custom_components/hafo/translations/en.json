@@ -22,7 +22,7 @@
         },
         "sections": {
           "advanced": {
-            "description": "Limits on what the outputs can be, such as a lowest value of 0 for a forecast that is never negative. Automatic only cuts down rare spikes in the history, and None changes nothing.",
+            "description": "The lowest and highest value limit what the outputs can be. A lowest value of 0, for example, keeps the forecast from being negative. Automatic only cuts down rare spikes in the history, and None changes nothing.",
             "data": { "highest": "Highest value", "lowest": "Lowest value" },
             "data_description": {
               "highest": "Neither the history nor the forecast goes above this, in the unit of the outputs.",
@@ -48,7 +48,7 @@
         },
         "sections": {
           "advanced": {
-            "description": "Limits on what the outputs can be, such as a lowest value of 0 for a forecast that is never negative. Automatic only cuts down rare spikes in the history, and None changes nothing.",
+            "description": "The lowest and highest value limit what the outputs can be. A lowest value of 0, for example, keeps the forecast from being negative. Automatic only cuts down rare spikes in the history, and None changes nothing.",
             "data": { "highest": "Highest value", "lowest": "Lowest value" },
             "data_description": {
               "highest": "Neither the history nor the forecast goes above this, in the unit of the outputs.",
