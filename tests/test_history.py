@@ -1,11 +1,14 @@
 """Tests for working out the history of equations."""
 
+from homeassistant.components.recorder.models import StatisticMeanType
+from homeassistant.components.recorder.statistics import async_import_statistics
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 import numpy as np
 import pytest
+from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
-from custom_components.hafo.calendar import Floats, epoch_hour
+from custom_components.hafo.calendar import Floats, epoch_hour, hour_time
 from custom_components.hafo.errors import ForecastError
 from custom_components.hafo.history import Series, async_get_history, evaluate
 
@@ -80,3 +83,25 @@ async def test_reading_the_recorder(recorded_hass: HomeAssistant) -> None:
     assert (ac.values.tolist(), ac.unit) == (pytest.approx([0.001] * 3), "kW")
     assert isinstance(broken, ForecastError)
     assert broken.translation_key == "equation_unfinished"
+
+
+async def test_an_energy_meter_has_no_average(recorded_hass: HomeAssistant) -> None:
+    """The recorder only keeps a meter's total, which isn't mistaken for readings."""
+    start = epoch_hour(dt_util.utcnow()) - 1
+    async_import_statistics(
+        recorded_hass,
+        {
+            "has_sum": True,
+            "mean_type": StatisticMeanType.NONE,
+            "name": None,
+            "source": "recorder",
+            "statistic_id": "sensor.meter",
+            "unit_class": "energy",
+            "unit_of_measurement": "kWh",
+        },
+        [{"start": dt_util.as_utc(hour_time(start)), "state": 5.0, "sum": 5.0}],
+    )
+    await async_wait_recording_done(recorded_hass)
+    found = (await async_get_history(recorded_hass, ["sensor.meter"], start, 1))["sensor.meter"]
+    assert isinstance(found, ForecastError)
+    assert found.translation_key == "no_history"
