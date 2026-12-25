@@ -41,7 +41,21 @@ An hour that any of the sensors has no reading for is left out.
 What helps to explain the outputs, such as the outdoor temperature.
 They are written the same way as outputs, and all outputs use all of them.
 Only forecasters that learn from inputs ask for this, and it can be left empty.
-See [Regression](forecasters/regression.md) for where their future values come from.
+
+A forecast needs to know what an input was, and what it is going to be.
+What it was comes from the recorder, so an input needs hourly statistics just like an output.
+What it is going to be comes from one of these:
+
+- **A forecast**: the entity's `forecast` attribute, when that is a list of points with a `time` and a `value`.
+    HAFO's own sensors have one, so one forecast can be an input of another.
+    The values are joined by straight lines, or each holds until the next when the entity's `interpolation_mode` is `previous`.
+- **Its usual pattern**: the average of its last few days at the same hour.
+    This is used for an input without a forecast, and for the hours after a forecast ends.
+
+An equation is worked out from the forecasts of its entities in the same way as from their history.
+If one of them has no forecast, the whole equation follows its usual pattern.
+
+HAFO can't read the forecast of a weather entity, or one in another format, such as those of most solar and price integrations.
 
 ### Forecast days
 

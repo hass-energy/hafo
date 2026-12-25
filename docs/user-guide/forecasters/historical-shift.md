@@ -38,7 +38,10 @@ It may not be ideal for:
 
 - ❌ **Highly variable data**: Random or unpredictable values
 - ❌ **Trend-following**: Data with strong upward/downward trends
-- ❌ **Weather-dependent**: Values that correlate with weather (use dedicated integrations)
+- ❌ **Weather-dependent**: It doesn't know what the weather will do
+
+It is also the baseline that the other forecasters are compared to.
+Their pages say how much lower their error is than that of repeating last week.
 
 ## Configuration
 
