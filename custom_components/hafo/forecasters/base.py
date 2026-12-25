@@ -75,10 +75,10 @@ class Forecaster(ABC):
     Attributes:
         forecast_type: Its name in the settings, and in the translations of the setup form.
         days_setting: The setting that ``days`` is.
+        more_settings: The settings that only this forecaster has.
         uses_inputs: Whether it learns from inputs.
         lookback_days: How many past days are used.
         min_days: How many days of readings an output needs.
-        recent_days: The latest days that those have to be from, when not from all it looks back.
         download: The file it needs, if any.
         days: How many days are forecast.
 
@@ -86,10 +86,10 @@ class Forecaster(ABC):
 
     forecast_type: ClassVar[str]
     days_setting: ClassVar[str] = CONF_FORECAST_DAYS
+    more_settings: ClassVar[tuple[str, ...]] = ()
     uses_inputs: ClassVar[bool] = False
     lookback_days: ClassVar[int]
     min_days: ClassVar[int] = 0
-    recent_days: ClassVar[int | None] = None
     download: ClassVar[Download | None] = None
 
     days: int
@@ -98,7 +98,7 @@ class Forecaster(ABC):
     def setting_names(cls) -> tuple[str, ...]:
         """Return the settings the setup form asks for, in the order it shows them."""
         inputs = (CONF_INPUTS,) if cls.uses_inputs else ()
-        return *inputs, CONF_OUTPUTS, cls.days_setting
+        return *inputs, CONF_OUTPUTS, cls.days_setting, *cls.more_settings
 
     @classmethod
     def from_settings(cls, settings: Mapping[str, Any], downloads: Path) -> Self:  # noqa: ARG003
@@ -109,6 +109,11 @@ class Forecaster(ABC):
     def history_hours(self) -> int:
         """Return how many past hours are used."""
         return self.lookback_days * HOURS_PER_DAY
+
+    @property
+    def recent_days(self) -> int:
+        """Return how many of the latest days the ``min_days`` of readings have to be from."""
+        return self.lookback_days
 
     @property
     def horizon(self) -> int:

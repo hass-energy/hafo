@@ -1,16 +1,18 @@
 """Forecast with a network that has already learned from many other series."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Self
 
 import numpy as np
 
 from custom_components.hafo.calendar import HOURS_PER_DAY
+from custom_components.hafo.const import CONF_CONTEXT_DAYS
 
 from .base import QUANTILES, Download, Forecast, Forecaster, Problem
 from .network import LEVELS, MAX_HORIZON, Weights, forecast_quantiles
+from .spikes import without_spikes
 
 MODEL = Download(
     name="chronos-3-mini-dc42c2b3.safetensors",
@@ -18,8 +20,9 @@ MODEL = Download(
     sha256="dc42c2b3f18cfac3838af76fc325a54a88ddf44b170268a80f719b133504ca4c",
 )
 
-# What the network is shown. More than four weeks took longer and was no more accurate.
-CONTEXT_DAYS = 28
+# Only what is this many times as far off as ordinary readings is a spike to the network. It can learn a rare event,
+# such as one of every four weeks, which would be cut down as well if this was lower.
+SPIKE_REACH = 10
 # The network does better on an hourly series when each hour is shown to it as four steps
 STEPS_PER_HOUR = 4
 
@@ -36,25 +39,32 @@ class Chronos3(Forecaster):
 
     forecast_type = "chronos_3"
     uses_inputs = True
+    more_settings = (CONF_CONTEXT_DAYS,)
     # A forecast stays in the range the output was in over this long
     lookback_days = 365
     min_days = 3
-    recent_days = CONTEXT_DAYS
     download = MODEL
 
+    context_days: int
     path: Path
 
     @classmethod
     def from_settings(cls, settings: Mapping[str, Any], downloads: Path) -> Self:
         """Return the forecaster with a forecast's settings, and the folder its download is in."""
-        return cls(settings[cls.days_setting], downloads / MODEL.name)
+        return cls(settings[cls.days_setting], settings[CONF_CONTEXT_DAYS], downloads / MODEL.name)
+
+    @property
+    def recent_days(self) -> int:
+        """Return how many days the network is shown, which is where it needs readings."""
+        return self.context_days
 
     def forecast(self, problem: Problem) -> Forecast:
         """Forecast the hours after the problem's history, within the range the output has been seen in."""
+        problem = replace(problem, output=without_spikes(problem.output, SPIKE_REACH))
         steps = min(STEPS_PER_HOUR, MAX_HORIZON // self.horizon)
         output = np.concatenate([problem.output, np.full(self.horizon, np.nan)])
         series = np.repeat(np.vstack([output, problem.inputs]), steps, axis=1)
-        first = max(problem.origin - CONTEXT_DAYS * HOURS_PER_DAY, 0)
+        first = max(problem.origin - self.context_days * HOURS_PER_DAY, 0)
         past, future = np.split(series[:, first * steps :], [(problem.origin - first) * steps], axis=1)
 
         weights = Weights(self.path)

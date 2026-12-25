@@ -44,6 +44,7 @@ _USUAL_TOKENS = 129
 _USUAL_SERIES = 16
 _EPSILON = 1e-6
 _MASKED = np.float32(-1e30)
+_QUERIES_AT_ONCE = 64
 # The shares of the past whose spread the network is told
 _SPREAD_SHARES = (1.0, 0.5, 0.25, 0.125)
 _SMALLEST_SCALE = 1e-3
@@ -240,12 +241,24 @@ def _attend(
     queries = weights.norm(f"{name}.q_norm", heads("q", tokens[:, wanted]))
     queries = _turned(queries * (focus[:, wanted, None] * gain)[..., None], cosine[:, wanted], sine[:, wanted])
     keys = _turned(weights.norm(f"{name}.k_norm", heads("k", tokens)), cosine, sine)
-    scores = queries.transpose(0, 2, 1, 3) @ keys.transpose(0, 2, 3, 1)
-    scores = np.where(kept[:, None, None], scores, _MASKED)
-    shares = np.exp(scores - scores.max(axis=-1, keepdims=True))
-    shares /= shares.sum(axis=-1, keepdims=True)
-    found = (shares @ heads("v", tokens).transpose(0, 2, 1, 3)).transpose(0, 2, 1, 3)
+    queries, keys = queries.transpose(0, 2, 1, 3), keys.transpose(0, 2, 3, 1)
+    values = heads("v", tokens).transpose(0, 2, 1, 3)
+    # The scores are for every pair of tokens, so with a long past they would take up far more memory all at once
+    parts = [
+        _shares(queries[:, :, first : first + _QUERIES_AT_ONCE] @ keys, kept) @ values
+        for first in range(0, queries.shape[2], _QUERIES_AT_ONCE)
+    ]
+    found = np.concatenate(parts, axis=2).transpose(0, 2, 1, 3)
     return weights.linear(f"{name}.o", found.reshape(*found.shape[:2], -1))
+
+
+def _shares(scores: Singles, kept: NDArray[np.bool_]) -> Singles:
+    """Turn scores into how much of its attention each query gives to each of the kept tokens."""
+    np.copyto(scores, _MASKED, where=~kept[:, None, None])
+    scores -= scores.max(axis=-1, keepdims=True)
+    np.exp(scores, out=scores)
+    scores /= scores.sum(axis=-1, keepdims=True)
+    return scores
 
 
 def _phases(
