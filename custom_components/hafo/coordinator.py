@@ -74,7 +74,7 @@ async def async_get_problems(
         for equation in inputs
         if isinstance(found := history[equation], Series)
     ]
-    recent = forecaster.recent_days or hours // HOURS_PER_DAY
+    recent = forecaster.recent_days
     problems: dict[str, tuple[Problem, str | None]] = {}
     for output in outputs:
         if not isinstance(found := history[output], Series):

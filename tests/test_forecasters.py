@@ -11,7 +11,7 @@ import pytest
 
 from custom_components.hafo.calendar import Calendar, Floats, epoch_hour
 from custom_components.hafo.forecasters import QUANTILES, Forecaster, Problem
-from custom_components.hafo.forecasters.chronos import Chronos3
+from custom_components.hafo.forecasters.chronos import SPIKE_REACH, Chronos3
 from custom_components.hafo.forecasters.features import input_row
 from custom_components.hafo.forecasters.historical_shift import HistoricalShift
 from custom_components.hafo.forecasters.network import LEVELS, Weights, forecast_quantiles
@@ -351,7 +351,7 @@ def test_chronos_answers_like_the_original(
 @pytest.mark.parametrize("days", [2, 14])
 def test_chronos_stays_within_what_was_seen(tiny_model: Path, output: Floats, days: int) -> None:
     """Every hour has a value, however little sense the network makes."""
-    chronos = Chronos3(days, tiny_model)
+    chronos = Chronos3(days, 56, tiny_model)
     past = output[:HISTORY]
     calendar = Calendar.build(START, HISTORY + chronos.horizon)
     forecast = chronos.forecast(_problem(calendar, past, np.resize(WEATHER, len(calendar))))
@@ -362,16 +362,36 @@ def test_chronos_stays_within_what_was_seen(tiny_model: Path, output: Floats, da
     assert values.max() <= np.nanmax(past) + 1e-9
 
 
+def test_chronos_is_shown_the_days_it_is_set_to(tiny_model: Path) -> None:
+    """What happened before them makes no difference, and what happened in them does."""
+    earlier = np.where(np.arange(HISTORY) < HISTORY - 40 * 24, 1.5, LOAD[:HISTORY])
+    short, long = (
+        [_forecast(Chronos3(2, days, tiny_model), output) for output in (LOAD[:HISTORY], earlier)] for days in (28, 56)
+    )
+    np.testing.assert_array_equal(short[0], short[1])
+    assert _error(long[0], long[1]) > 0
+
+
+def test_chronos_after_a_spike(tiny_model: Path) -> None:
+    """A reading of a hundred times the usual is cut down, but a rare event isn't."""
+    chronos = Chronos3(2, 56, tiny_model)
+    plain, event, spike, larger = (LOAD[:HISTORY].copy() for _ in range(4))
+    event[-500:-494], spike[-500], larger[-500] = 8.0, 250.0, 500.0
+    np.testing.assert_allclose(_forecast(chronos, spike), _forecast(chronos, larger), rtol=1e-6)
+    np.testing.assert_array_equal(without_spikes(event, SPIKE_REACH), event)
+    np.testing.assert_array_equal(without_spikes(plain, SPIKE_REACH), plain)
+
+
 def test_chronos_without_the_latest_readings(tiny_model: Path) -> None:
     """A sensor that went silent ten days ago still has a forecast, from the readings before that."""
     output = np.where(np.arange(HISTORY) < HISTORY - 10 * 24, LOAD[:HISTORY], np.nan)
-    assert np.isfinite(_forecast(Chronos3(2, tiny_model), output, WEATHER)).all()
+    assert np.isfinite(_forecast(Chronos3(2, 56, tiny_model), output, WEATHER)).all()
 
 
 def test_chronos_looks_at_the_future_of_inputs(tiny_model: Path) -> None:
     """A warmer forecast makes a difference."""
     warmer = np.where(np.arange(len(WEATHER)) < HISTORY, WEATHER, WEATHER + 5)
-    chronos = Chronos3(2, tiny_model)
+    chronos = Chronos3(2, 56, tiny_model)
     assert not np.allclose(_forecast(chronos, LOAD[:HISTORY], warmer), _forecast(chronos, LOAD[:HISTORY], WEATHER))
 
 
