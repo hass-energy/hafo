@@ -14,7 +14,7 @@ from homeassistant.components.recorder.statistics import StatisticsRow, statisti
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.recorder import get_instance
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from custom_components.hafo.const import CONF_HISTORY_DAYS, CONF_SOURCE_ENTITY, DEFAULT_HISTORY_DAYS, DOMAIN
@@ -84,7 +84,8 @@ def shift_history_to_forecast(
     """Shift historical statistics forward by N days to create a forecast.
 
     Takes the raw hourly statistics and shifts each timestamp forward
-    by `history_days` to project them into the future.
+    by `history_days` local calendar days to project them into the future, so
+    a pattern keeps its time of day across a daylight saving change.
 
     Args:
         statistics: List of statistics rows with 'start' and 'mean' fields.
@@ -94,7 +95,7 @@ def shift_history_to_forecast(
         List of ForecastPoint objects for the forecast.
 
     """
-    forecast: list[ForecastPoint] = []
+    forecast: dict[float, ForecastPoint] = {}
     shift = timedelta(days=history_days)
 
     for stat in statistics:
@@ -115,13 +116,12 @@ def shift_history_to_forecast(
             except (TypeError, ValueError):
                 continue
 
-        # Shift forward by N days
-        future_time = dt_start + shift
-        forecast.append(ForecastPoint(time=future_time, value=float(mean)))
+        # Adding days to a local time keeps its wall clock. An hour the clocks skip lands on
+        # the hour after it, where the point already there is kept.
+        future_time = dt_util.as_local(dt_util.as_utc(dt_util.as_local(dt_start) + shift))
+        forecast.setdefault(future_time.timestamp(), ForecastPoint(time=future_time, value=float(mean)))
 
-    # Sort by time
-    forecast.sort(key=lambda x: x.time)
-    return forecast
+    return [forecast[timestamp] for timestamp in sorted(forecast)]
 
 
 class HistoricalShiftForecaster(DataUpdateCoordinator[ForecastResult | None]):
@@ -198,7 +198,7 @@ class HistoricalShiftForecaster(DataUpdateCoordinator[ForecastResult | None]):
             ForecastResult with the generated forecast.
 
         Raises:
-            ValueError: If no historical data is available.
+            UpdateFailed: If no historical data is available.
 
         """
         now = dt_util.now()
@@ -210,14 +210,14 @@ class HistoricalShiftForecaster(DataUpdateCoordinator[ForecastResult | None]):
 
         if not statistics:
             msg = f"No historical data available for {self._source_entity}"
-            raise ValueError(msg)
+            raise UpdateFailed(msg)
 
         # Shift history forward to create forecast
         forecast = shift_history_to_forecast(statistics, self._history_days)
 
         if not forecast:
             msg = f"No valid forecast points generated for {self._source_entity}"
-            raise ValueError(msg)
+            raise UpdateFailed(msg)
 
         return ForecastResult(
             forecast=forecast,

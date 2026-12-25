@@ -25,3 +25,7 @@ ATTR_FORECAST: Final = "forecast"
 ATTR_LAST_UPDATED: Final = "last_forecast_update"
 ATTR_SOURCE_ENTITY: Final = "source_entity"
 ATTR_HISTORY_DAYS: Final = "history_days"
+ATTR_INTERPOLATION_MODE: Final = "interpolation_mode"
+
+# Each forecast value is the average over the hour it starts, so it holds until the next point
+INTERPOLATION_MODE_PREVIOUS: Final = "previous"

@@ -1,18 +1,21 @@
 """Tests for the HAFO sensor platform."""
 
 from collections.abc import Iterable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
+import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.hafo.const import (
     ATTR_FORECAST,
+    ATTR_INTERPOLATION_MODE,
     ATTR_LAST_UPDATED,
     ATTR_SOURCE_ENTITY,
     CONF_FORECAST_TYPE,
@@ -265,24 +268,32 @@ async def test_sensor_native_value_none_when_forecast_empty(hass: HomeAssistant)
     assert sensor.native_value is None
 
 
-async def test_sensor_native_value_returns_closest_forecast_point(hass: HomeAssistant) -> None:
-    """Sensor native_value returns value of forecast point closest to now."""
+@pytest.mark.parametrize(
+    ("minutes", "expected"),
+    [
+        pytest.param(-30, 2.5, id="before-first-point"),
+        pytest.param(0, 2.5, id="hour-start"),
+        pytest.param(55, 2.5, id="late-in-hour"),
+        pytest.param(60, 3.0, id="next-hour"),
+        pytest.param(600, 3.0, id="after-last-point"),
+    ],
+)
+async def test_sensor_native_value_is_the_current_hours_forecast(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, minutes: int, expected: float
+) -> None:
+    """The state is the average forecast for the hour now falls in."""
+    start = datetime(2024, 1, 15, 12, 0, 0, tzinfo=UTC)
+    freezer.move_to(start + timedelta(minutes=minutes))
     hass.states.async_set("sensor.test_power", "100.0", {})
-    entry = _create_mock_entry(hass)
-    coordinator = create_forecaster(hass, entry)
-    now = dt_util.now()
+    coordinator = create_forecaster(hass, _create_mock_entry(hass))
     coordinator.data = ForecastResult(
-        forecast=[
-            ForecastPoint(time=now, value=2.5),
-            ForecastPoint(time=now.replace(hour=now.hour + 1), value=3.0),
-        ],
+        forecast=[ForecastPoint(time=start, value=2.5), ForecastPoint(time=start + timedelta(hours=1), value=3.0)],
         source_entity="sensor.test_power",
         history_days=7,
-        generated_at=now,
+        generated_at=start,
     )
-    sensor = HafoForecastSensor(coordinator)
 
-    assert sensor.native_value == 2.5
+    assert HafoForecastSensor(coordinator).native_value == expected
 
 
 async def test_sensor_extra_state_attributes_includes_forecast(hass: HomeAssistant) -> None:
@@ -303,6 +314,7 @@ async def test_sensor_extra_state_attributes_includes_forecast(hass: HomeAssista
 
     assert attrs[ATTR_LAST_UPDATED] == now.isoformat()
     assert attrs[ATTR_FORECAST] == [{"time": now.isoformat(), "value": 1.0}]
+    assert attrs[ATTR_INTERPOLATION_MODE] == "previous"
 
 
 async def test_sensor_extra_state_attributes_without_result(hass: HomeAssistant) -> None:

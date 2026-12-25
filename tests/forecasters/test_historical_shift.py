@@ -1,9 +1,11 @@
 """Tests for the Historical Shift forecaster."""
 
-from datetime import UTC, datetime, timedelta
+from collections.abc import Iterable
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -116,6 +118,31 @@ def test_shift_skips_invalid_timestamp() -> None:
     assert result[1].value == pytest.approx(1.0)
 
 
+@pytest.mark.parametrize(
+    ("day", "hours"),
+    [
+        pytest.param(date(2026, 3, 30), range(24), id="clocks-back"),
+        pytest.param(date(2026, 9, 28), [0, 1, *range(3, 24)], id="clocks-forward"),
+    ],
+)
+async def test_shift_keeps_time_of_day_across_daylight_saving(
+    hass: HomeAssistant, day: date, hours: Iterable[int]
+) -> None:
+    """A pattern keeps its wall-clock time when the clocks change, with one point for each time."""
+    await hass.config.async_set_time_zone("Australia/Sydney")
+    midnight = datetime.combine(day, time.min, dt_util.get_default_time_zone())
+    stats = [{"start": (midnight + timedelta(hours=hour)).timestamp(), "mean": float(hour)} for hour in range(24)]
+
+    # Seven days after the first day is past the change; six days after is the day of the change
+    past = shift_history_to_forecast(stats, history_days=7)
+    assert [(point.time.hour, point.value) for point in past] == [(hour, float(hour)) for hour in range(24)]
+
+    change = shift_history_to_forecast(stats, history_days=6)
+    times = [point.time.timestamp() for point in change]
+    assert times == sorted(set(times))
+    assert [point.time.hour for point in change] == list(hours)
+
+
 # Tests for HistoricalShiftForecaster class
 
 
@@ -197,7 +224,7 @@ async def test_forecaster_generate_forecast_raises_when_no_data(
 
     monkeypatch.setattr(hs, "get_statistics_for_sensor", mock_get_stats)
 
-    with pytest.raises(ValueError, match="No historical data available"):
+    with pytest.raises(UpdateFailed, match="No historical data available"):
         await forecaster._generate_forecast()
 
 
@@ -207,7 +234,7 @@ def test_forecaster_update_interval() -> None:
 
 
 async def test_forecaster_raises_when_no_statistics_exist(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Forecaster raises ValueError when entity has no historical statistics."""
+    """Forecaster raises UpdateFailed when entity has no historical statistics."""
     entry = _create_mock_entry(hass)
     forecaster = HistoricalShiftForecaster(hass, entry)
 
@@ -221,7 +248,7 @@ async def test_forecaster_raises_when_no_statistics_exist(hass: HomeAssistant, m
 
     monkeypatch.setattr(hs, "get_statistics_for_sensor", mock_get_stats)
 
-    with pytest.raises(ValueError, match="No historical data available"):
+    with pytest.raises(UpdateFailed, match="No historical data available"):
         await forecaster._async_update_data()
 
 
@@ -296,5 +323,5 @@ async def test_forecaster_generate_forecast_raises_when_forecast_empty(
 
     monkeypatch.setattr(hs, "get_statistics_for_sensor", mock_get_stats)
 
-    with pytest.raises(ValueError, match="No valid forecast points"):
+    with pytest.raises(UpdateFailed, match="No valid forecast points"):
         await forecaster._generate_forecast()

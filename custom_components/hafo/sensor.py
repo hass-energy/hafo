@@ -13,10 +13,12 @@ from homeassistant.util import dt as dt_util
 from .const import (
     ATTR_FORECAST,
     ATTR_HISTORY_DAYS,
+    ATTR_INTERPOLATION_MODE,
     ATTR_LAST_UPDATED,
     ATTR_SOURCE_ENTITY,
     CONF_SOURCE_DEVICE_CLASS,
     CONF_SOURCE_UNIT,
+    INTERPOLATION_MODE_PREVIOUS,
 )
 from .coordinator import ForecasterCoordinator
 from .forecasters.historical_shift import ForecastResult
@@ -43,6 +45,9 @@ class HafoForecastSensor(CoordinatorEntity[ForecasterCoordinator], SensorEntity)
     """Sensor that provides forecast data from historical statistics."""
 
     _attr_state_class = SensorStateClass.MEASUREMENT
+
+    # The whole series changes every hour and is far larger than the recorder keeps
+    _unrecorded_attributes = frozenset({ATTR_FORECAST})
 
     def __init__(self, coordinator: ForecasterCoordinator) -> None:
         """Initialize the forecast sensor.
@@ -109,23 +114,14 @@ class HafoForecastSensor(CoordinatorEntity[ForecasterCoordinator], SensorEntity)
 
     @property
     def native_value(self) -> float | None:  # type: ignore[override]
-        """Return the current forecast value (first point in forecast)."""
+        """Return the forecast for the current hour, or the nearest one when none covers it."""
         result = self.coordinator.data
         if result is None or not result.forecast:
             return None
 
-        # Find the forecast point closest to now
         now = dt_util.now()
-        closest_point = None
-        min_diff = None
-
-        for point in result.forecast:
-            diff = abs((point.time - now).total_seconds())
-            if min_diff is None or diff < min_diff:
-                min_diff = diff
-                closest_point = point
-
-        return closest_point.value if closest_point else None
+        started = [point for point in result.forecast if point.time <= now]
+        return started[-1].value if started else result.forecast[0].value
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:  # type: ignore[override]
@@ -139,6 +135,7 @@ class HafoForecastSensor(CoordinatorEntity[ForecasterCoordinator], SensorEntity)
 
         if result is not None:
             attrs[ATTR_LAST_UPDATED] = result.generated_at.isoformat()
+            attrs[ATTR_INTERPOLATION_MODE] = INTERPOLATION_MODE_PREVIOUS
             attrs[ATTR_FORECAST] = self._format_forecast(result)
 
         return attrs
