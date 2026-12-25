@@ -58,14 +58,17 @@ class InputsSelector(Selector[InputsSelectorConfig]):
     CONFIG_SCHEMA = vol.Schema({vol.Required("domains"): [str], vol.Required("forecast_domains"): [str]})
 
     def __call__(self, data: object) -> list[Input]:
-        """Return the submitted inputs, which can still be wrong, without blank or repeated ones."""
+        """Return the submitted inputs, which can still be wrong, without blank ones, and with repeated ones joined."""
         submitted: list[Input] = vol.Schema(
             [{vol.Required("equation"): str, vol.Optional("forecasts", default=list): [str]}]
         )(data)
-        inputs = {item["equation"].strip(): _without_blanks(item["forecasts"]) for item in reversed(submitted)}
+        forecasts: dict[str, list[str]] = {}
+        for item in submitted:
+            forecasts.setdefault(item["equation"].strip(), []).extend(item["forecasts"])
         return [
-            {"equation": equation, "forecasts": inputs[equation]}
-            for equation in _without_blanks(item["equation"] for item in submitted)
+            {"equation": equation, "forecasts": _without_blanks(found)}
+            for equation, found in forecasts.items()
+            if equation
         ]
 
 

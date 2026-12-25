@@ -54,6 +54,7 @@ These have a forecast that HAFO can read:
 
 - **Weather entities** with an hourly forecast.
     The list offers each of their values on its own, such as `weather.home.temperature` or `weather.home.cloud_coverage`.
+    The rain of `weather.home.precipitation` is in mm or inches per hour, like a sensor of how hard it rains.
 - **Sensors with a `forecast` attribute** that is a list of points with a `time` and a `value`.
     HAFO's own sensors have one, so one forecast can explain another.
     The values are joined by straight lines, or each holds until the next when the entity's `interpolation_mode` is `previous`.

@@ -76,6 +76,9 @@ def _published(state: State | None) -> Points:
 
 async def _async_get_weather(hass: HomeAssistant, entity_id: str) -> list[Any]:
     """Return what a weather entity forecasts for each hour, which is nothing when it can't."""
+    # The service refuses some IDs that an equation can have, with an error of another kind
+    if hass.states.get(entity_id) is None:
+        return []
     try:
         response: Any = await hass.services.async_call(
             WEATHER_DOMAIN,
@@ -97,7 +100,9 @@ def _weather_points(hours: list[Any], value: str) -> Points:
 def _weather_unit(state: State | None, value: str) -> str | None:
     if value in _WEATHER_SHARES:
         return PERCENTAGE
-    return state and state.attributes.get(f"{_WEATHER_UNITS.get(value, value)}_unit")
+    unit = state and state.attributes.get(f"{_WEATHER_UNITS.get(value, value)}_unit")
+    # What falls in an hour is the average rate over it, like that of a sensor of how hard it rains
+    return f"{unit}/h" if unit and value == "precipitation" else unit
 
 
 def _read(items: object, time_key: str, value_of: Callable[[Mapping[str, Any]], object]) -> Points:
