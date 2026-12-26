@@ -1,0 +1,2 @@
+# Built from frontend/, so its changes are hidden in pull requests
+custom_components/hafo/www/*.js linguist-generated

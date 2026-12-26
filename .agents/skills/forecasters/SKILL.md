@@ -24,7 +24,7 @@ When the rest of HAFO needs to know something new about forecasters, add a class
 - Unknown hours are NaN, in the output as well as the inputs, and every forecaster has to cope with any of them.
 - An input is known for the hours ahead too, since `inputs.py` fills in what no forecast covers.
 - Hours are those of UTC. Use the `Calendar` for the time of day and the kind of day, so that daylight saving is right.
-- Modules in `forecasters/` don't import Home Assistant, and work on arrays only.
+- Modules in `forecasters/` don't import Home Assistant, and work on arrays only. `tests/test_imports.py` lists what of HAFO they may use.
 - `_forecast()` runs in the executor, so it can take a while but must not touch `hass`.
 
 Override `_forecast()`, never `forecast()`, which applies the limits before and after it.
