@@ -2,6 +2,7 @@ site_name: HAFO Documentation
 site_description: Home Assistant Forecaster - Entity forecasting helpers for Home Assistant
 site_author: Trent Houliston
 site_url: https://hass-energy.github.io/hafo/
+strict: true
 repo_url: https://github.com/hass-energy/hafo
 repo_name: hass-energy/hafo
 edit_uri: edit/main/docs/

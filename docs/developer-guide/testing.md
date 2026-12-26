@@ -2,6 +2,22 @@
 
 HAFO uses pytest for testing with the `pytest-homeassistant-custom-component` plugin.
 
+## Running the checks
+
+`uv run check` runs everything that CI does, apart from what needs GitHub or a browser:
+
+```bash
+uv run check                    # everything that runs locally
+uv run check --fast             # Ruff, Pyright and the tests
+uv run check --fix              # fix the formatting first
+uv run check pyright            # one of them
+uv run check test -- -k solar   # with arguments of its own
+uv run check --list             # what there is
+```
+
+`tools/check.py` defines them, and CI runs the same script, so what passes here passes there.
+Add a new one there and in `.github/workflows/ci.yml`; a test fails when only one of them has it.
+
 ## Running Tests
 
 Run all tests:
@@ -28,10 +44,10 @@ Run a specific test:
 uv run pytest tests/test_forecasters.py::test_shift_leaves_out_hours_without_a_reading
 ```
 
-Test the form's elements, from `frontend/hafo-selectors/`:
+Test the form's elements:
 
 ```bash
-npm run check
+uv run check frontend
 ```
 
 ## Writing Tests
@@ -73,7 +89,7 @@ They take longer than the other tests, so they only run when asked for:
 
 ```bash
 uv run playwright install firefox
-uv run pytest -m guide
+uv run check guide
 ```
 
 To run one walkthrough:
