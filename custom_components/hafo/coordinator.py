@@ -21,7 +21,7 @@ from .downloads import async_ensure_download, download_folder
 from .errors import ForecastError, Reason
 from .forecasters import FORECASTERS, QUANTILES, Forecaster, Problem
 from .history import async_get_history, evaluate
-from .inputs import Input, async_get_rows, entities_used
+from .inputs import Input, async_get_inputs, entities_used
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -70,7 +70,8 @@ async def async_get_problems(
     used = entities_used([*outputs, *chain.from_iterable(inputs)])
     history = await async_get_history(hass, used, current - hours, hours)
     calendar = Calendar.build(current - hours, hours + forecaster.horizon)
-    rows, errors = await async_get_rows(hass, inputs, history, calendar, current)
+    known_inputs, errors = await async_get_inputs(hass, inputs, history, calendar, current)
+    rows = np.array([known.row for known in known_inputs]).reshape(len(known_inputs), len(calendar))
     recent = forecaster.recent_days
     problems: dict[str, tuple[Problem, str | None]] = {}
     for output in outputs:
@@ -79,7 +80,7 @@ async def async_get_problems(
         except ForecastError as error:
             errors[output] = error
             continue
-        problem = Problem(calendar, found.values, np.array(rows).reshape(len(rows), len(calendar)))
+        problem = Problem(calendar, found.values, rows)
         known = np.count_nonzero(problem.known >= problem.origin - recent * HOURS_PER_DAY)
         if known < forecaster.min_days * HOURS_PER_DAY:
             errors[output] = ForecastError(

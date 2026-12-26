@@ -19,6 +19,7 @@ HAFO downloads its model of 93 MB the first time, and [Forecasters](../user-guid
 
 The outdoor temperature is an **input**, as it helps to explain what the house uses.
 Your own sensor knows what it was until now, and the weather entity what it is going to be, so both go into the same input.
+The graph below them shows the two joined together.
 
 The **output** is an equation: the house load minus the air conditioner.
 Type the start of a sensor's name and pick it from the list, type a minus, and pick the other one.

@@ -50,6 +50,33 @@ export const SELECTOR_STYLES = `
 .inputs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .input { padding: 12px; border: 1px solid var(--divider-color); border-radius: 8px; }
 .input .hint { margin-bottom: 4px; }
+.graph {
+  display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; margin-top: 12px;
+  font-size: 0.75rem; line-height: 1.4; color: var(--secondary-text-color);
+}
+.scale { display: flex; flex-direction: column; justify-content: space-between; text-align: right; }
+.scale span { white-space: nowrap; }
+.scale span:only-child { margin: auto 0; }
+.plot { position: relative; height: 96px; touch-action: pan-y; cursor: crosshair; }
+.plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.plot path, .plot line { fill: none; vector-effect: non-scaling-stroke; }
+.plot path { stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.midnight { stroke: var(--divider-color); }
+.now { stroke: var(--secondary-text-color); }
+.graph .measured { stroke: var(--primary-text-color); border-color: var(--primary-text-color); }
+.graph .predicted { stroke: var(--primary-color); border-color: var(--primary-color); }
+.graph .usual { stroke: var(--secondary-text-color); border-color: var(--secondary-text-color); }
+.plot .usual { stroke-width: 1.5; stroke-dasharray: 5 4; }
+.dot {
+  position: absolute; box-sizing: border-box; width: 8px; height: 8px; margin: -4px; border: 4px solid; border-radius: 50%;
+  outline: 2px solid var(--card-background-color); pointer-events: none;
+}
+.days { position: relative; grid-column: 2; height: 1.4em; }
+.days span { position: absolute; padding-left: 2px; }
+.legend { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0 16px; min-height: 1.4em; }
+.legend i { display: inline-block; width: 16px; margin-right: 6px; border-top: 2px solid; vertical-align: middle; }
+.legend i.usual { border-top-style: dashed; }
+.legend b { font-weight: 500; color: var(--primary-text-color); }
 .remove {
   display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; padding: 0;
   border: none; border-radius: 50%; background: none; color: var(--secondary-text-color); cursor: pointer;
