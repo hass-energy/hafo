@@ -117,7 +117,7 @@ async def test_a_forecast(load: str, hass: HomeAssistant, contents: bytes, aiocl
 async def test_swapping_the_forecaster(
     load: str, hass: HomeAssistant, contents: bytes, aioclient_mock: AiohttpClientMocker
 ) -> None:
-    """The form asks how much history to show the model, which is removed once the forecast no longer uses it."""
+    """The form asks how much history to show the model, which stays for changing back until the forecasts are gone."""
     aioclient_mock.get(URL, content=contents)
     entry = await async_setup_forecast(hass, [load], forecast_type="typical_week", forecast_days=2)
     options = hass.config_entries.options
@@ -134,6 +134,12 @@ async def test_swapping_the_forecaster(
     await options.async_configure(form["flow_id"], {"forecast_type": "typical_week"})
     await hass.async_block_till_done()
     assert entry.runtime_data.settings["advanced"] == ADVANCED
+    assert _path(hass).exists()
+
+    other = await async_setup_forecast(hass, [load])
+    await hass.config_entries.async_remove(other.entry_id)
+    assert _path(hass).exists()
+    await hass.config_entries.async_remove(entry.entry_id)
     assert not _path(hass).exists()
 
 

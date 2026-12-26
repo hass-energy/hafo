@@ -65,7 +65,9 @@ HAFO downloads the model for the first forecast that uses Chronos-3.
 That is 93 MB from huggingface.co, which can take a few minutes on a slow connection.
 The forecast shows that it is still being downloaded, and starts on its own soon after.
 All forecasts share it.
-HAFO deletes it when you remove the last one that uses it, or change that one to another forecaster.
+HAFO deletes it when you remove the last one that uses it.
+Changing a forecast to another forecaster keeps it, so you can change back without another download.
+It then stays until you remove your last forecast.
 
 It is kept in `.cache/hafo/` in your configuration folder.
 Recent versions of Home Assistant leave that folder out of backups, so HAFO downloads the model again after one is restored.
