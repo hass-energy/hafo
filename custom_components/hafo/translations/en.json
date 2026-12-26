@@ -4,14 +4,14 @@
     "step": {
       "user": {
         "title": "Create Forecast Helper",
-        "description": "Chronos-3 is the most accurate for most sensors. Regression is a good choice without a download.",
+        "description": "Choose how to forecast.",
         "menu_option_descriptions": {
-          "boosted_trees": "Learns steps and combinations of the time and the inputs, with many small decision trees.",
-          "chronos_3": "Uses what a model from Amazon learned from many other series. Downloads 93 MB once.",
+          "boosted_trees": "Learns combinations of the time and the inputs.",
+          "chronos_3": "The most accurate for most sensors. Downloads 93 MB once.",
           "historical_shift": "Repeats the past days as they were.",
-          "regression": "Learns the effect of the time and of each input, and adds them up.",
-          "similar_days": "Averages the past days that were most like the coming one.",
-          "typical_week": "Averages what usually happens at each hour, counting recent and like days most."
+          "regression": "Adds up the effects of the time and of each input.",
+          "similar_days": "Averages the past days most like the coming one.",
+          "typical_week": "Averages what usually happens at each hour."
         },
         "menu_options": {
           "boosted_trees": "Boosted trees",
@@ -24,28 +24,19 @@
       },
       "settings": {
         "title": "Create Forecast Helper",
-        "description": "If the box for the outputs is missing, reload this page, twice if needed, and start again.",
         "data": {
-          "forecast_days": "Forecast days",
-          "history_days": "History days",
+          "forecast_days": "Days to forecast",
+          "history_days": "Days to repeat",
           "inputs": "Inputs",
           "outputs": "Outputs"
         },
         "data_description": {
-          "forecast_days": "How many days ahead to forecast.",
-          "history_days": "How many of the past days to repeat. The forecast is just as many days long.",
-          "inputs": "What helps to explain the outputs, such as the outdoor temperature. This can be left empty. Each input is one thing, with everything that knows about it: a sensor for what it was until now, and a weather entity or another sensor for what it is going to be. Without a forecast, it counts with what it usually is at each hour. Entities and equations work the same as for the outputs.",
-          "outputs": "What to forecast. Type part of a name to find an entity, or write an equation of several with + - * / and parentheses, such as the house's load minus the air conditioner."
+          "inputs": "What the outputs depend on, such as the outdoor temperature.",
+          "outputs": "Sensors, or equations such as sensor.house - sensor.car."
         },
         "sections": {
           "advanced": {
-            "description": "The lowest and highest value limit what the outputs can be. A lowest value of 0, for example, keeps the forecast from being negative. Automatic only cuts down rare spikes in the history, and None changes nothing.",
             "data": { "context_days": "Days of history", "highest": "Highest value", "lowest": "Lowest value" },
-            "data_description": {
-              "context_days": "How many past days the model is shown. It can only learn a pattern that it has seen about four times, so 56 days is enough for one that repeats every two weeks. Twice the days take about twice as long.",
-              "highest": "Neither the history nor the forecast goes above this, in the unit of the outputs.",
-              "lowest": "Neither the history nor the forecast goes below this, in the unit of the outputs."
-            },
             "name": "Advanced"
           }
         }
@@ -63,12 +54,12 @@
       "forecaster": {
         "title": "Forecaster",
         "menu_option_descriptions": {
-          "boosted_trees": "Learns steps and combinations of the time and the inputs, with many small decision trees.",
-          "chronos_3": "Uses what a model from Amazon learned from many other series. Downloads 93 MB once.",
+          "boosted_trees": "Learns combinations of the time and the inputs.",
+          "chronos_3": "The most accurate for most sensors. Downloads 93 MB once.",
           "historical_shift": "Repeats the past days as they were.",
-          "regression": "Learns the effect of the time and of each input, and adds them up.",
-          "similar_days": "Averages the past days that were most like the coming one.",
-          "typical_week": "Averages what usually happens at each hour, counting recent and like days most."
+          "regression": "Adds up the effects of the time and of each input.",
+          "similar_days": "Averages the past days most like the coming one.",
+          "typical_week": "Averages what usually happens at each hour."
         },
         "menu_options": {
           "boosted_trees": "Boosted trees",
@@ -87,26 +78,18 @@
       "settings": {
         "title": "{forecaster}",
         "data": {
-          "forecast_days": "Forecast days",
-          "history_days": "History days",
+          "forecast_days": "Days to forecast",
+          "history_days": "Days to repeat",
           "inputs": "Inputs",
           "outputs": "Outputs"
         },
         "data_description": {
-          "forecast_days": "How many days ahead to forecast.",
-          "history_days": "How many of the past days to repeat. The forecast is just as many days long.",
-          "inputs": "What helps to explain the outputs, such as the outdoor temperature. This can be left empty. Each input is one thing, with everything that knows about it: a sensor for what it was until now, and a weather entity or another sensor for what it is going to be. Without a forecast, it counts with what it usually is at each hour. Entities and equations work the same as for the outputs.",
-          "outputs": "What to forecast. Type part of a name to find an entity, or write an equation of several with + - * / and parentheses, such as the house's load minus the air conditioner."
+          "inputs": "What the outputs depend on, such as the outdoor temperature.",
+          "outputs": "Sensors, or equations such as sensor.house - sensor.car."
         },
         "sections": {
           "advanced": {
-            "description": "The lowest and highest value limit what the outputs can be. A lowest value of 0, for example, keeps the forecast from being negative. Automatic only cuts down rare spikes in the history, and None changes nothing.",
             "data": { "context_days": "Days of history", "highest": "Highest value", "lowest": "Lowest value" },
-            "data_description": {
-              "context_days": "How many past days the model is shown. It can only learn a pattern that it has seen about four times, so 56 days is enough for one that repeats every two weeks. Twice the days take about twice as long.",
-              "highest": "Neither the history nor the forecast goes above this, in the unit of the outputs.",
-              "lowest": "Neither the history nor the forecast goes below this, in the unit of the outputs."
-            },
             "name": "Advanced"
           }
         }
@@ -144,9 +127,9 @@
     "equations": { "options": { "remove": "Remove {name}" } },
     "inputs": {
       "options": {
-        "add_any": "Add another source of this input, such as the forecast of another day (optional)",
-        "add_forecast": "Add a forecast of this input, such as from a weather entity (optional)",
-        "add_history": "Add a sensor that has measured this input until now",
+        "add_any": "Its forecast for other days (optional)",
+        "add_forecast": "Its forecast (optional)",
+        "add_history": "Its history",
         "both": "has history and a forecast",
         "forecast": "has a forecast",
         "graph": "{name} over the last days and the next ones",

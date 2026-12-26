@@ -45,7 +45,7 @@ Their pages say how much lower their error is than that of repeating last week.
 
 ## Configuration
 
-### History Days
+### Days to repeat
 
 The `history_days` parameter determines both:
 

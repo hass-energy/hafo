@@ -80,11 +80,11 @@ Expect it to take a few seconds on a small one such as a Raspberry Pi.
 
 ## Settings
 
-| Setting       | Description                       | Default |
-| ------------- | --------------------------------- | ------- |
-| Inputs        | What helps to explain the outputs | None    |
-| Outputs       | What to forecast                  | -       |
-| Forecast days | How many days ahead to forecast   | 3       |
+| Setting          | Description                       | Default |
+| ---------------- | --------------------------------- | ------- |
+| Inputs           | What helps to explain the outputs | None    |
+| Outputs          | What to forecast                  | -       |
+| Days to forecast | How many days ahead to forecast   | 3       |
 
 These are in the **Advanced** section:
 

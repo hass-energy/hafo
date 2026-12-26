@@ -13,9 +13,9 @@
   },
   "inputs": {
     "options": {
-      "add_any": "Add another source of this input, such as the forecast of another day (optional)",
-      "add_forecast": "Add a forecast of this input, such as from a weather entity (optional)",
-      "add_history": "Add a sensor that has measured this input until now",
+      "add_any": "Its forecast for other days (optional)",
+      "add_forecast": "Its forecast (optional)",
+      "add_history": "Its history",
       "both": "has history and a forecast",
       "forecast": "has a forecast",
       "graph": "{name} over the last days and the next ones",

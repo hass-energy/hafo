@@ -71,9 +71,9 @@ describe("the inputs", () => {
 });
 
 describe("what an input still needs", () => {
-  const FORECAST = "Add a forecast of this input, such as from a weather entity (optional)";
-  const HISTORY = "Add a sensor that has measured this input until now";
-  const ANY = "Add another source of this input, such as the forecast of another day (optional)";
+  const FORECAST = "Its forecast (optional)";
+  const HISTORY = "Its history";
+  const ANY = "Its forecast for other days (optional)";
 
   it.each([
     [[SENSOR], ["Outdoor temperature · has history"], FORECAST],
