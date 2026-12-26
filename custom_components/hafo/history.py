@@ -21,7 +21,7 @@ from .stuck import without_stuck_readings
 
 @dataclass(frozen=True)
 class Series:
-    """The average over each hour, NaN where unknown, and the unit it is in."""
+    """Values at regular times, such as the average over each hour, NaN where unknown, and the unit they are in."""
 
     values: Floats
     unit: str | None = None

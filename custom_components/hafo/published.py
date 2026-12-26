@@ -17,6 +17,7 @@ import numpy as np
 
 from .calendar import SECONDS_PER_HOUR, Floats
 from .const import ATTR_FORECAST, ATTR_INTERPOLATION_MODE, INTERPOLATION_MODE_PREVIOUS
+from .forecasters.features import mean_of_known
 from .history import Series
 
 # How often a forecast is read within each hour
@@ -100,9 +101,9 @@ async def async_get_forecasts(
 ) -> dict[str, Series]:
     """Return the forecast of each entity that has one, over ``length`` hours from the epoch hour ``start``.
 
-    Each hour is the average over the part of it that the forecast covers, and
-    NaN when that is none, as a forecast can start at any minute. A value that a weather entity forecasts goes by a name
-    like ``weather.home.temperature``.
+    Each has ``READS_PER_HOUR`` values an hour, NaN where the forecast doesn't
+    cover them, as forecasts can start and end at any minute. A value that a
+    weather entity forecasts goes by a name like ``weather.home.temperature``.
     """
     weather: dict[str, list[Any]] = {}
     found: dict[str, Series] = {}
@@ -116,17 +117,20 @@ async def async_get_forecasts(
                 weather[source] = await _async_get_weather(hass, source)
             points, unit = _weather_points(weather[source], value[0]), _weather_unit(hass.states.get(source), value[0])
         if points:
-            found[entity_id] = Series(_hourly(points, start, length), unit)
+            found[entity_id] = Series(_read_at_intervals(points, start, length), unit)
     return found
 
 
-def _hourly(points: Points, start: int, length: int) -> Floats:
-    """Return the average over each hour."""
+def hourly_averages(values: Floats) -> Floats:
+    """Return the average over the part of each hour that a forecast covers, NaN where that is none."""
+    return mean_of_known(values.reshape(-1, READS_PER_HOUR).T)
+
+
+def _read_at_intervals(points: Points, start: int, length: int) -> Floats:
+    """Return the value in the middle of each interval that an hour is read in."""
     times, values = np.array(points, dtype=np.float64).T
     reads = (start + (np.arange(length * READS_PER_HOUR) + 0.5) / READS_PER_HOUR) * SECONDS_PER_HOUR
-    found = np.interp(reads, times, values, left=np.nan, right=np.nan).reshape(length, READS_PER_HOUR)
-    covered = np.isfinite(found).sum(axis=1)
-    return np.divide(np.nansum(found, axis=1), covered, out=np.full(length, np.nan), where=covered > 0)
+    return np.interp(reads, times, values, left=np.nan, right=np.nan)
 
 
 def _published(state: State | None) -> tuple[Points, str | None]:

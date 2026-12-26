@@ -51,8 +51,9 @@ So each input is one thing, with a list of everything that knows about it:
 For the outdoor temperature, that is your own sensor and the temperature of a weather entity.
 Below each source, the form says whether it has history, a forecast or both.
 
-The order only matters where several sources know the same hour, and then the first of them counts.
-The others fill in the hours that it doesn't know, such as one sensor with the forecast of today and another with that of tomorrow.
+The order only matters where several sources know the same time, and then the first of them counts.
+The others fill in the times that it doesn't know, such as one sensor with the forecast of today and another with that of tomorrow.
+An equation of several forecasts only knows the times that all of them cover.
 The input is in the unit of the first source with history.
 
 These have a forecast that HAFO can read:
@@ -88,6 +89,8 @@ When there are several for a day, such as one for each side of the roof, add the
 ```
 sensor.today_east + sensor.today_west
 ```
+
+Forecasts can have any interval, such as 5 or 30 minutes, and HAFO turns them into the average of each hour.
 
 In an hour that no forecast covers, the input follows its usual pattern, which is the average of its last few days at the same hour.
 So an input can do without a forecast.
