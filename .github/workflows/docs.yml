@@ -10,7 +10,12 @@ on:
       - "custom_components/hafo/**"
       - "frontend/**"
       - "tools/**"
+      - ".github/actions/build-docs/**"
       - ".github/workflows/docs.yml"
+  # A release has its documentation attached once this is done
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -20,47 +25,33 @@ permissions:
 
 # Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
 # However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
+# A run for a release that failed deploys nothing, so it must not take the place of one that is queued.
 concurrency:
-  group: "pages"
+  group: ${{ github.event.workflow_run.conclusion && github.event.workflow_run.conclusion != 'success' && github.run_id || 'pages' }}
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     steps:
       - name: Checkout repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@61cb8a9741eeb8a550a1b8544337180c0fc8476b # v7.2.0
-        with:
-          version: "latest"
+      - name: Build the documentation of main
+        uses: ./.github/actions/build-docs
 
-      - name: Install dependencies
-        run: uv sync
-
-      - name: Install the browser for the walkthroughs
-        run: uv run playwright install --with-deps firefox
-
-      - name: Keep what the forecasters download
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/hafo
-          key: hafo-${{ hashFiles('custom_components/hafo/forecasters/*.py') }}
-          restore-keys: hafo-
-
-      - name: Take the screenshots of the walkthroughs
-        run: uv run pytest -m guide
-
-      - name: Build documentation
-        run: uv run zensical build
+      - name: Add the documentation of every release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run python -m tools.assemble_docs "$GITHUB_REPOSITORY" site public
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:
-          path: ./site
+          path: ./public
 
   deploy:
     environment:

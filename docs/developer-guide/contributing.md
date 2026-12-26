@@ -51,3 +51,10 @@ Thank you for your interest in contributing to HAFO!
 
 Be respectful and constructive in all interactions.
 We're building something useful for the Home Assistant community.
+
+## Documentation of each version
+
+The site has the documentation of `main` and of each release, and starts with the newest release that isn't a prerelease.
+Publishing a release attaches its documentation to it as `docs-<tag>.zip`.
+`tools/assemble_docs.py` puts these together each time the site is deployed.
+Links without a version, such as those in the README, go to the newest release.

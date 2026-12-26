@@ -72,3 +72,29 @@ jobs:
         with:
           files: |
             hafo.zip
+
+  upload-docs:
+    name: Upload documentation
+    needs: validate-release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+
+      - name: Build the documentation
+        uses: ./.github/actions/build-docs
+
+      - name: Create documentation package
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          cd site
+          zip -r "../docs-$TAG.zip" .
+
+      - name: Upload documentation
+        uses: softprops/action-gh-release@a06a81a03ee405af7f2048a818ed3f03bbf83c7b # v2.5.0
+        with:
+          files: |
+            docs-*.zip
