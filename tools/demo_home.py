@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.recorder.statistics import async_import_statistics
 from homeassistant.components.weather import Forecast
-from homeassistant.const import UnitOfPower, UnitOfTemperature
+from homeassistant.const import UnitOfEnergy, UnitOfPower, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 import numpy as np
 from numpy.typing import NDArray
@@ -72,6 +72,28 @@ async def async_add_demo_home(hass: HomeAssistant) -> None:
         ],
     )
 
+    _add_solar_forecast(hass)
+
+
+def _add_solar_forecast(hass: HomeAssistant) -> None:
+    """Add a sensor of how much the solar panels will make today and one of tomorrow, like those of Open-Meteo."""
+    midnight = NOW.replace(hour=0, minute=0)
+    for days, name in enumerate(("today", "tomorrow")):
+        times = [midnight + timedelta(days=days, minutes=15 * quarter) for quarter in range(96)]
+        watts = 4000 * _sun(np.arange(96) / 4)
+        attributes = {
+            "device_class": "energy",
+            "friendly_name": f"Solar forecast {name}",
+            "unit_of_measurement": UnitOfEnergy.KILO_WATT_HOUR,
+            "watts": {time.isoformat(): round(float(power)) for time, power in zip(times, watts, strict=True)},
+        }
+        hass.states.async_set(f"sensor.solar_forecast_{name}", f"{watts.sum() / 4000:.1f}", attributes)
+
+
+def _sun(hour: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Return how strong the sun is at some hours of the day, from 0 to 1."""
+    return np.maximum(np.sin((hour - 6) / 13 * np.pi), 0) * ((hour > 5) & (hour < 19))  # noqa: PLR2004 (daylight)
+
 
 def _local_hours(times: list[datetime]) -> NDArray[np.float64]:
     """Return the hour of the day of each time."""
@@ -111,7 +133,7 @@ def _readings(hours: list[datetime]) -> dict[str, NDArray[np.float64]]:
         0.2
     )
     household += 0.4 * (weekend & (hour > 8))  # noqa: PLR2004 (everybody is up)
-    sun = np.maximum(np.sin((hour - 6) / 13 * np.pi), 0) * ((hour > 5) & (hour < 19))  # noqa: PLR2004 (daylight)
+    sun = _sun(hour)
     # At night the inverter draws a little power
     solar = np.where(sun > 0, 6 * sun * clouds[day] * noise(0.1), -0.01)
     price = 0.22 + 0.12 * np.exp(-(((hour - 18) / 2) ** 2)) + random.normal(0, 0.02, len(hours))
