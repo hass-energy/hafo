@@ -25,8 +25,9 @@ permissions:
 
 # Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
 # However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
+# A run for a release that failed deploys nothing, so it must not take the place of one that is queued.
 concurrency:
-  group: "pages"
+  group: ${{ github.event.workflow_run.conclusion && github.event.workflow_run.conclusion != 'success' && github.run_id || 'pages' }}
   cancel-in-progress: false
 
 jobs:
