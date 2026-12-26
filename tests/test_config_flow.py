@@ -2,7 +2,7 @@
 
 from typing import Any, cast
 
-from homeassistant.config_entries import SOURCE_USER, ConfigFlowResult
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState, ConfigFlowResult
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 import pytest
@@ -215,6 +215,16 @@ async def test_change(hass: HomeAssistant) -> None:
         "sensor.new",
         "sensor.load_ac_forecast",
     ]
+
+
+async def test_changing_a_forecast_that_could_not_start(hass: HomeAssistant) -> None:
+    """It starts at once, rather than when Home Assistant would have tried again."""
+    entry = await async_setup_forecast(hass, ["sensor.new"])
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    form = _shown(await hass.config_entries.options.async_init(entry.entry_id))
+    await hass.config_entries.options.async_configure(form["flow_id"], {"outputs": ["sensor.load"], "history_days": 7})
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
 
 
 async def test_the_former_settings_of_a_changed_forecast(hass: HomeAssistant) -> None:
