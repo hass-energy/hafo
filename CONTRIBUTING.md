@@ -27,18 +27,10 @@ This document provides guidelines and information for contributors.
     npm install
     ```
 
-3. Run tests:
+3. Run every check that CI runs:
 
     ```bash
-    uv run pytest
-    ```
-
-4. Run linting:
-
-    ```bash
-    uv run ruff check
-    uv run ruff format --check
-    uv run pyright
+    uv run check
     ```
 
 ## Code Standards
@@ -66,7 +58,7 @@ This document provides guidelines and information for contributors.
 
 1. Create a feature branch from `main`
 2. Make your changes with clear, atomic commits
-3. Ensure all tests pass and linting is clean
+3. Run `uv run check --fix`, and fix what it reports
 4. Update documentation if needed
 5. Submit a pull request with a clear description
 

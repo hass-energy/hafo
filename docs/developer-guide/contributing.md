@@ -22,7 +22,7 @@ Thank you for your interest in contributing to HAFO!
 2. Create a feature branch
 3. Make your changes
 4. Write tests
-5. Ensure linting passes
+5. Run `uv run check`, and fix what it reports
 6. Submit a pull request
 
 ## Development Guidelines

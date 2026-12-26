@@ -50,19 +50,13 @@ npm run build
 
 ### 4. Verify Setup
 
-Run the test suite to verify everything is working:
+Run every check that CI runs, except those that need GitHub or a browser:
 
 ```bash
-uv run pytest
+uv run check
 ```
 
-Run linting:
-
-```bash
-uv run ruff check
-uv run ruff format --check
-uv run pyright
-```
+[Testing](testing.md#running-the-checks) has more about it.
 
 ## IDE Setup
 
@@ -86,7 +80,7 @@ The repository includes VS Code settings in `.vscode/` for consistent configurat
 
 1. Create a feature branch: `git checkout -b feature/my-feature`
 2. Make changes
-3. Run tests: `uv run pytest`
-4. Run linting: `uv run ruff check && uv run pyright`
+3. Run the quick checks as you go: `uv run check --fast`
+4. Run all of them, and let them fix the formatting: `uv run check --fix`
 5. Commit changes
 6. Push and create a pull request

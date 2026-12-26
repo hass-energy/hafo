@@ -10,6 +10,9 @@ dependencies = [
     "numpy>=2.3.2",
 ]
 
+[project.scripts]
+check = "tools.check:main"
+
 [dependency-groups]
 dev = [
     "freezegun>=1.5.2",
