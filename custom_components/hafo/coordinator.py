@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import chain
 import logging
 from typing import Any
 
@@ -66,7 +67,7 @@ async def async_get_problems(
     hours, current = forecaster.history_hours, epoch_hour(now)
     outputs: list[str] = settings[CONF_OUTPUTS]
     inputs: list[Input] = settings.get(CONF_INPUTS, [])
-    used = entities_used([*outputs, *(item["equation"] for item in inputs)])
+    used = entities_used([*outputs, *chain.from_iterable(inputs)])
     history = await async_get_history(hass, used, current - hours, hours)
     calendar = Calendar.build(current - hours, hours + forecaster.horizon)
     rows, errors = await async_get_rows(hass, inputs, history, calendar, current)

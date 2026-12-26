@@ -32,6 +32,7 @@ def _points(*values: float, every: float = 1, first: float = 0) -> list[dict[str
         pytest.param(_points(0, 1, 2, 3), [0.5, 1.5, 2.5], id="hourly"),
         pytest.param(_points(0, 2, 4, every=1.5), [2 / 3, 2, 10 / 3], id="other-interval"),
         pytest.param(_points(1, 1), [1, np.nan, np.nan], id="too-short"),
+        pytest.param(_points(4, 2, first=0.5), [3.5, 2.5, np.nan], id="parts-of-hours"),
         pytest.param(
             [*_points(1), *_points(5, 5, 2, first=1, every=0)[:1], *_points(2, 2, first=1, every=2)],
             [3, 2, 2],

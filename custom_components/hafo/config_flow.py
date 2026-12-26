@@ -26,7 +26,7 @@ from .const import (
     DEFAULT_HISTORY_DAYS,
     DOMAIN,
     EQUATION_DOMAINS,
-    FORECAST_DOMAINS,
+    INPUT_DOMAINS,
     LIMIT_AUTO,
     LIMIT_NONE,
     LIMIT_NUMBER,
@@ -37,6 +37,7 @@ from .errors import ForecastError, Reason, async_describe
 from .forecasters import FORECASTERS
 from .forecasters.limits import Limits
 from .frontend import EquationsSelector, InputsSelector, async_register_frontend
+from .published import FORECAST_ATTRIBUTES
 
 
 def _days(maximum: int, *, minimum: int = 1) -> vol.All:
@@ -76,7 +77,7 @@ def _schema(settings: Mapping[str, Any]) -> vol.Schema:
     advanced = _advanced(forecaster.advanced_settings)
     shown = {**settings, CONF_ADVANCED: _with_choices(settings.get(CONF_ADVANCED, advanced.schema({})))}
     equations = EquationsSelector({"domains": list(EQUATION_DOMAINS)})
-    inputs = InputsSelector({"domains": list(EQUATION_DOMAINS), "forecast_domains": list(FORECAST_DOMAINS)})
+    inputs = InputsSelector({"domains": list(INPUT_DOMAINS), "forecast_attributes": list(FORECAST_ATTRIBUTES)})
     fields: dict[str, tuple[Callable[..., vol.Marker], Any, Any]] = {
         CONF_INPUTS: (vol.Optional, [], inputs),
         CONF_OUTPUTS: (vol.Required, [], equations),

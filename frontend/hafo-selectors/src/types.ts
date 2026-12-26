@@ -6,15 +6,12 @@ export interface EquationsSelectorConfig {
 
 /** The config of the `hafo_inputs` selector. */
 export interface InputsSelectorConfig extends EquationsSelectorConfig {
-  /** Domains of the entities offered to forecast an input with. */
-  forecast_domains: string[];
+  /** Attributes that an entity has a forecast in. */
+  forecast_attributes: string[];
 }
 
-/** An equation, and the equations that forecast it. */
-export interface Input {
-  equation: string;
-  forecasts: string[];
-}
+/** Equations for the same thing, each of which tells what it was, what it is going to be, or both. */
+export type Input = string[];
 
 /** The config each selector type takes. */
 export interface SelectorConfigs {
@@ -33,4 +30,6 @@ export interface SelectorHass {
   language?: string;
   /** Return the translation of a key, or "" when there is none. */
   localize: (key: string, values?: Record<string, string>) => string;
+  /** Ask Home Assistant something over its websocket. */
+  callWS: (message: Record<string, unknown>) => Promise<unknown>;
 }

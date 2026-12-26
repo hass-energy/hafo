@@ -140,7 +140,7 @@ async def test_an_input_drives_the_forecast(recorded_hass: HomeAssistant) -> Non
         recorded_hass,
         ["sensor.load"],
         forecast_type="regression",
-        inputs=[{"equation": "sensor.outdoor", "forecasts": []}, {"equation": "sensor.gone", "forecasts": []}],
+        inputs=[["sensor.outdoor"], ["sensor.gone"]],
         forecast_days=2,
     )
 
@@ -159,7 +159,7 @@ async def test_an_input_that_loads_later(recorded_hass: HomeAssistant) -> None:
         recorded_hass,
         ["sensor.load"],
         forecast_type="regression",
-        inputs=[{"equation": "sensor.outdoor", "forecasts": []}],
+        inputs=[["sensor.outdoor"]],
         forecast_days=2,
     )
 

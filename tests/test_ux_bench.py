@@ -16,12 +16,12 @@ TASK = Task(
         "outputs": ["sensor.a - sensor.b"],
         "lowest": 0,
         "highest": ("auto", "none"),
-        "inputs": [{"equation": "sensor.c", "forecasts": ([], ["weather.home.temperature"])}],
+        "inputs": [(["sensor.c"], ["sensor.c", "weather.home.temperature"])],
     },
 )
 MET: dict[str, Any] = {
     "forecast_type": "regression",
-    "inputs": [{"equation": "sensor.c", "forecasts": []}],
+    "inputs": [["sensor.c"]],
     "outputs": ["sensor.a-sensor.b"],
     "advanced": {"lowest": 0.0, "highest": "none"},
 }
@@ -41,7 +41,7 @@ def test_the_right_settings_meet_the_goal() -> None:
         ([{**MET, "advanced": {"lowest": "auto", "highest": "auto"}}], "lowest should be 0, but is 'auto'"),
         ([{**MET, "advanced": {"lowest": 0, "highest": 3}}], "highest should be"),
         ([{**MET, "forecast_type": "other"}], "forecast_type should be"),
-        ([{**MET, "inputs": [{"equation": "sensor.c", "forecasts": ["sensor.d"]}]}], "inputs should be"),
+        ([{**MET, "inputs": [["sensor.c", "sensor.d"]]}], "inputs should be"),
     ],
 )
 def test_other_settings_dont(forecasts: list[dict[str, Any]], problem: str) -> None:

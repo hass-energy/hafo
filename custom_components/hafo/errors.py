@@ -14,8 +14,9 @@ class Reason(StrEnum):
     """Why something can't be forecast, other than an equation that can't be read."""
 
     NO_OUTPUTS = "no_outputs"
-    NO_FORECAST = "no_forecast"
     NO_HISTORY = "no_history"
+    NOTHING_KNOWN = "nothing_known"
+    INPUT_WITHOUT_HISTORY = "input_without_history"
     TOO_LITTLE_HISTORY = "too_little_history"
     DOWNLOADING = "downloading"
     DOWNLOAD_FAILED = "download_failed"

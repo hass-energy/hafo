@@ -22,7 +22,7 @@ Uses Home Assistant's helper pattern for entity creation.
 
 ### Form elements (`frontend.py`, `frontend/hafo-selectors/`)
 
-`EquationsSelector` is a list of equations of entities, and `InputsSelector` one where each has equations for its forecast.
+`EquationsSelector` is a list of equations of entities, and `InputsSelector` a list of inputs, each with the equations that tell its history or its forecast.
 Home Assistant shows them with elements that HAFO brings along.
 Their source is in `frontend/hafo-selectors/`, and is built into `custom_components/hafo/www/`.
 

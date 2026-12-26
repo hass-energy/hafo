@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import suppress
-from typing import TypedDict
+from itertools import chain
 
 from homeassistant.core import HomeAssistant
 import numpy as np
@@ -14,13 +14,11 @@ from .forecasters.features import input_row
 from .history import Series, evaluate, in_unit
 from .published import async_get_forecasts
 
+type Input = list[str]
+"""Equations for the same thing, as in the settings. Each tells what it was, what it is going to be, or both.
 
-class Input(TypedDict):
-    """An input, as it is in the settings."""
-
-    equation: str
-    forecasts: list[str]
-    """Equations for what it is going to be. Each fills in the hours that the ones before it don't cover."""
+Where several know the same hour, the first of them counts.
+"""
 
 
 def entities_used(equations: Iterable[str]) -> set[str]:
@@ -38,48 +36,80 @@ async def async_get_rows(
     """Return each input over the hours of a calendar, and why some of their equations can't be used.
 
     The history of their entities ends where the hours to forecast begin, at
-    the epoch hour ``start``. An input is left out when its own equation can't
-    be used, and does without a forecast that can't.
+    the epoch hour ``start``. An input is left out when nothing tells what it
+    was, and does without an equation that can't be used.
     """
-    publishing = entities_used(equation for item in inputs for equation in (item["equation"], *item["forecasts"]))
     ahead = calendar.start + len(calendar) - start
-    forecasts = await async_get_forecasts(hass, publishing, start, ahead)
+    forecasts = await async_get_forecasts(hass, entities_used(chain.from_iterable(inputs)), start, ahead)
     rows: list[Floats] = []
     errors: dict[str, ForecastError] = {}
-    for item in inputs:
-        try:
-            past = evaluate(item["equation"], history)
-        except ForecastError as error:
-            errors[item["equation"]] = error
-            continue
-        if not item["forecasts"]:
-            rows.append(_with_own_forecasts(item["equation"], history, forecasts, calendar))
-            continue
-        future = np.full(ahead, np.nan)
-        for equation in item["forecasts"]:
+    for equations in inputs:
+        past: dict[str, Series] = {}
+        future: dict[str, Series] = {}
+        for equation in equations:
             try:
-                found = in_unit(evaluate(equation, forecasts, Reason.NO_FORECAST), past.unit)
+                _look_up(equation, (history, past), (forecasts, future))
             except ForecastError as error:
                 errors[equation] = error
-            else:
-                future = np.where(np.isfinite(future), future, found)
-        rows.append(input_row(past.values, future, calendar))
+        if not past:
+            errors.setdefault(equations[0], ForecastError(Reason.INPUT_WITHOUT_HISTORY, entity=equations[0]))
+            continue
+        unit = next(iter(past.values())).unit
+        was, not_past = _join(past, unit)
+        will_be, not_future = _join(future, unit)
+        # A sensor of energy can publish a forecast of power, and then only one of the two is of this input
+        useful = (past.keys() - not_past.keys()) | (future.keys() - not_future.keys())
+        misfits = {**not_past, **not_future}
+        errors.update({equation: error for equation, error in misfits.items() if equation not in useful})
+        if np.isfinite(will_be).any():
+            rows.append(input_row(was, will_be, calendar))
+        else:
+            usual = {name: _with_own_forecasts(name, history, forecasts, calendar) for name in past}
+            rows.append(_join(usual, unit)[0])
     return rows, errors
+
+
+def _look_up(equation: str, *places: tuple[Mapping[str, Series], dict[str, Series]]) -> None:
+    """Add an equation's result to what is found in each place that knows its entities, or raise when none does."""
+    errors: list[ForecastError] = []
+    for known, found in places:
+        try:
+            found[equation] = evaluate(equation, known)
+        except ForecastError as error:
+            errors.append(error)
+    if len(errors) == len(places):
+        for error in errors:
+            if error.translation_key != Reason.NO_HISTORY:
+                raise error
+        raise ForecastError(Reason.NOTHING_KNOWN, entity=equation)
+
+
+def _join(found: Mapping[str, Series], unit: str | None) -> tuple[Floats, dict[str, ForecastError]]:
+    """Return the first known value of each hour in a unit, and why some equations have none in it."""
+    values: Floats = np.array(np.nan)
+    errors: dict[str, ForecastError] = {}
+    for equation, series in found.items():
+        try:
+            values = np.where(np.isfinite(values), values, in_unit(series, unit))
+        except ForecastError as error:
+            errors[equation] = error
+    return values, errors
 
 
 def _with_own_forecasts(
     equation: str, history: Mapping[str, Series], forecasts: Mapping[str, Series], calendar: Calendar
-) -> Floats:
-    """Return an equation over the past and the hours to forecast, going by what its entities publish.
+) -> Series:
+    """Return an equation over the past and the hours to forecast, where some of its entities have a forecast.
 
-    An entity without a forecast follows its usual pattern, and the others
-    still count with theirs.
+    An entity without one follows its usual pattern, and the others still
+    count with theirs.
     """
     rows: dict[str, Series] = {}
     for entity_id in entities_in(equation):
         known = history[entity_id]
         future = np.full(len(calendar) - len(known.values), np.nan)
         if entity_id in forecasts:
-            future = in_unit(forecasts[entity_id], known.unit)
+            with suppress(ForecastError):
+                future = in_unit(forecasts[entity_id], known.unit)
         rows[entity_id] = Series(input_row(known.values, future, calendar), known.unit)
-    return evaluate(equation, rows).values
+    return evaluate(equation, rows)

@@ -50,11 +50,8 @@ def _read_statistics(hass: HomeAssistant, entity_ids: set[str], start: int, leng
     return history
 
 
-def evaluate(equation: str, known: Mapping[str, Series], missing: Reason = Reason.NO_HISTORY) -> Series:
-    """Return an equation's result, unknown in the hours any of its entities is.
-
-    An entity that isn't among the ``known`` ones is an error, for the reason ``missing``.
-    """
+def evaluate(equation: str, known: Mapping[str, Series]) -> Series:
+    """Return an equation's result, unknown in the hours any of its entities is."""
     try:
         steps = parse(equation)
     except EquationSyntaxError as error:
@@ -64,7 +61,7 @@ def evaluate(equation: str, known: Mapping[str, Series], missing: Reason = Reaso
         match step:
             case Entity(entity_id):
                 if entity_id not in known:
-                    raise ForecastError(missing, entity=entity_id)
+                    raise ForecastError(Reason.NO_HISTORY, entity=entity_id)
                 stack.append(known[entity_id])
             case Operator.NEGATE:
                 last = stack.pop()

@@ -33,10 +33,15 @@ export function isSearch(hass: SelectorHass | null, term: Term): boolean {
   return term.text !== "" && !NUMBER.test(term.text) && !isKnown(hass, term.text);
 }
 
+/** Return the IDs of the entities in an equation. */
+export function entitiesIn(equation: string): string[] {
+  return equation.match(ENTITY) ?? [];
+}
+
 /** Return an equation as it is read: with names in place of entity IDs, and typographic symbols. */
 export function withNames(hass: SelectorHass | null, equation: string): string {
   // Names can hold the same symbols, so only the text between the entities is changed
-  const entities = equation.match(ENTITY) ?? [];
+  const entities = entitiesIn(equation);
   return equation
     .split(ENTITY)
     .map((between, index) => {

@@ -18,6 +18,9 @@ from .calendar import SECONDS_PER_HOUR, Floats
 from .const import ATTR_FORECAST, ATTR_INTERPOLATION_MODE, INTERPOLATION_MODE_PREVIOUS
 from .history import Series
 
+# The attributes that can hold a forecast
+FORECAST_ATTRIBUTES = (ATTR_FORECAST,)
+
 # How often a forecast is read within each hour
 READS_PER_HOUR = 12
 
@@ -36,8 +39,8 @@ async def async_get_forecasts(
 ) -> dict[str, Series]:
     """Return the forecast of each entity that has one, over ``length`` hours from the epoch hour ``start``.
 
-    Each hour is the average over it, and is NaN where the forecast doesn't
-    cover all of it. A value that a weather entity forecasts goes by a name
+    Each hour is the average over the part of it that the forecast covers, and
+    NaN when that is none, as a forecast can start at any minute. A value that a weather entity forecasts goes by a name
     like ``weather.home.temperature``.
     """
     weather: dict[str, list[Any]] = {}
@@ -61,7 +64,9 @@ def _hourly(points: Points, start: int, length: int) -> Floats:
     """Return the average over each hour."""
     times, values = np.array(points, dtype=np.float64).T
     reads = (start + (np.arange(length * READS_PER_HOUR) + 0.5) / READS_PER_HOUR) * SECONDS_PER_HOUR
-    return np.interp(reads, times, values, left=np.nan, right=np.nan).reshape(length, READS_PER_HOUR).mean(axis=1)
+    found = np.interp(reads, times, values, left=np.nan, right=np.nan).reshape(length, READS_PER_HOUR)
+    covered = np.isfinite(found).sum(axis=1)
+    return np.divide(np.nansum(found, axis=1), covered, out=np.full(length, np.nan), where=covered > 0)
 
 
 def _published(state: State | None) -> Points:

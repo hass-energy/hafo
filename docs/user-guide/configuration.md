@@ -42,13 +42,18 @@ What helps to explain the outputs, such as the outdoor temperature.
 They are written the same way as outputs, and all outputs use all of them.
 Only forecasters that learn from inputs ask for this, and it can be left empty.
 
-A forecast needs to know what an input was, and what it is going to be.
-What it was comes from the recorder, so an input needs hourly statistics just like an output.
+A forecast needs to know what an input was until now, and what it is going to be.
+So each input is one thing, with a list of everything that knows about it:
 
-What it is going to be goes in the box below it, **Forecast of** that input.
-This is an equation as well, of entities that have a forecast.
-For the outdoor temperature, that can be the temperature of a weather entity, while the past still comes from your own sensor.
-When there are several, each one fills in the hours that those before it don't cover, such as one sensor for today and another for tomorrow.
+- **History** comes from the recorder, so at least one source needs hourly statistics, just like an output.
+- **A forecast** comes from the sources that have one.
+
+For the outdoor temperature, that is your own sensor and the temperature of a weather entity.
+Below each source, the form says whether it has history, a forecast or both.
+
+The order only matters where several sources know the same hour, and then the first of them counts.
+The others fill in the hours that it doesn't know, such as one sensor with the forecast of today and another with that of tomorrow.
+The input is in the unit of the first source with history.
 
 These have a forecast that HAFO can read:
 
@@ -59,12 +64,9 @@ These have a forecast that HAFO can read:
     HAFO's own sensors have one, so one forecast can explain another.
     The values are joined by straight lines, or each holds until the next when the entity's `interpolation_mode` is `previous`.
 
-The box can be left empty.
-Then each sensor in the input counts with its own `forecast` attribute, if it has one.
-A sensor without one follows its usual pattern, which is the average of its last few days at the same hour.
-In an equation this goes for each sensor on its own, so those that have a forecast still count with it.
-
-An input also follows its usual pattern in the hours after its forecast ends.
+In an hour that no forecast covers, the input follows its usual pattern, which is the average of its last few days at the same hour.
+So an input can do without a forecast.
+An equation where only some of the sensors have a forecast still counts with those, and only the others follow their usual pattern.
 
 HAFO can't read a forecast in another format, such as those of most solar and price integrations.
 
