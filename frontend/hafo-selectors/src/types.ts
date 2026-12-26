@@ -28,6 +28,7 @@ export interface EntityStateLike {
 export interface SelectorHass {
   states: Record<string, EntityStateLike | undefined>;
   language?: string;
+  config?: { time_zone: string };
   /** Return the translation of a key, or "" when there is none. */
   localize: (key: string, values?: Record<string, string>) => string;
   /** Ask Home Assistant something over its websocket. */

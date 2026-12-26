@@ -39,6 +39,7 @@ Each format such an attribute can have is an entry in `FORMATS`, so reading anot
 ### Inputs (`inputs.py`)
 
 Puts the history and the forecast of each input together, and fills in the hours that have neither.
+`preview.py` sends the result to the form, which draws it as a graph.
 
 ### Downloads (`downloads.py`)
 

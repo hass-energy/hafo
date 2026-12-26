@@ -51,6 +51,11 @@ So each input is one thing, with a list of everything that knows about it:
 For the outdoor temperature, that is your own sensor and the temperature of a weather entity.
 Below each source, the form says whether it has history, a forecast or both.
 
+Once a source has history, a graph shows what they add up to, over the last two days and the next seven.
+Point at an hour to see which source it is from.
+The dashed part is where no forecast covers the input, and it follows its usual pattern.
+Below each source with a forecast is how many of those hours it is used for, which is 0 when the sources above it already know all of them.
+
 The order only matters where several sources know the same time, and then the first of them counts.
 The others fill in the times that it doesn't know, such as one sensor with the forecast of today and another with that of tomorrow.
 An equation of several forecasts only knows the times that all of them cover.

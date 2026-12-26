@@ -2,12 +2,23 @@ import { useEffect, useState } from "preact/hooks";
 
 import { entitiesIn } from "./equation";
 import { isKnown } from "./search";
-import type { SelectorHass } from "./types";
+import type { Input, SelectorHass } from "./types";
 
 /** Whether an equation tells what something was, and what it is going to be. */
 export interface Knowledge {
   history: boolean;
   forecast: boolean;
+}
+
+/** The values of an input in the hours around now, null where they are unknown. */
+export interface InputPreview {
+  /** When the first hour starts, in seconds since the epoch. */
+  start: number;
+  past: (number | null)[];
+  ahead: (number | null)[];
+  /** The position of the equation that forecasts each hour ahead, or null where the input follows its usual pattern. */
+  sources: (number | null)[];
+  unit: string | null;
 }
 
 /** The bit of a weather entity's features that says it has an hourly forecast. */
@@ -26,6 +37,40 @@ export function useStatistics(hass: SelectorHass | null): ReadonlySet<string> | 
     // Home Assistant replaces hass on every state change, and the statistics hardly ever change
   }, [hasHass]);
   return ids;
+}
+
+/**
+ * Return what is known of an input, null when nothing can be shown, or undefined until the first answer.
+ *
+ * What was shown stays until the next answer, so a graph of it doesn't come and go.
+ */
+export function useInputPreview(
+  hass: SelectorHass | null,
+  input: Input,
+  isWanted: boolean
+): InputPreview | null | undefined {
+  const [preview, setPreview] = useState<InputPreview | null | undefined>(undefined);
+  useEffect(() => {
+    if (!isWanted) {
+      setPreview(undefined);
+      return undefined;
+    }
+    let isCurrent = true;
+    const show = (found: InputPreview | null): void => {
+      if (isCurrent) {
+        setPreview(found);
+      }
+    };
+    hass
+      ?.callWS({ type: "hafo/preview_input", input })
+      .then((found) => show(found as InputPreview | null))
+      .catch(() => show(null));
+    return () => {
+      isCurrent = false;
+    };
+    // Home Assistant replaces hass on every state change, and the values only change each hour
+  }, [isWanted, JSON.stringify(input)]);
+  return preview;
 }
 
 function hasForecast(hass: SelectorHass, id: string, attributes: string[]): boolean {

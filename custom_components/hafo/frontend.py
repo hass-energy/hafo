@@ -9,6 +9,7 @@ import hashlib
 from pathlib import Path
 from typing import TypedDict
 
+from homeassistant.components import websocket_api
 from homeassistant.components.frontend import DOMAIN as FRONTEND_DOMAIN
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
@@ -20,6 +21,7 @@ import voluptuous as vol
 
 from .const import DOMAIN
 from .inputs import Input
+from .preview import websocket_preview_input
 
 BUNDLE = Path(__file__).parent / "www" / "hafo-selectors.min.js"
 
@@ -82,6 +84,7 @@ async def async_register_frontend(hass: HomeAssistant) -> bool:
     if hass.data.get(_REGISTERED):
         return False
     hass.data[_REGISTERED] = True
+    websocket_api.async_register_command(hass, websocket_preview_input)
 
     # Home Assistant can run without a web server, as it does in tests
     http = getattr(hass, "http", None)

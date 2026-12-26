@@ -18,9 +18,14 @@
       "add_history": "Add a sensor that has measured this input until now",
       "both": "has history and a forecast",
       "forecast": "has a forecast",
+      "graph": "{name} over the last days and the next ones",
       "history": "has history",
+      "measured": "Measured",
       "neither": "has no history or forecast that HAFO can use",
-      "source": "{name}, source {number}"
+      "predicted": "Forecast",
+      "source": "{name}, source {number}",
+      "used": "used for {hours} of the next {total} hours",
+      "usual": "Usual pattern"
     }
   }
 }

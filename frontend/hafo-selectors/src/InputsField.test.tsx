@@ -15,7 +15,8 @@ const STATISTICS = [SENSOR, "sensor.solar"].map((id) => ({ statistic_id: id }));
 
 function show(value: Input[] | undefined, hass: Partial<SelectorHass> | null = {}): Mounted {
   const selector = { hafo_inputs: { domains: ["sensor", "weather"], forecast_attributes: ["forecast"] } };
-  const callWS = (): Promise<unknown> => Promise.resolve(STATISTICS);
+  const callWS = ({ type: question }: Record<string, unknown>): Promise<unknown> =>
+    Promise.resolve(question === "hafo/preview_input" ? null : STATISTICS);
   return mount("ha-selector-hafo_inputs", { hass: hass && fakeHass({ callWS, ...hass }), selector, value });
 }
 

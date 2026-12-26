@@ -9,7 +9,7 @@ import pytest
 
 from custom_components.hafo.calendar import Calendar, Floats, epoch_hour, hour_time
 from custom_components.hafo.history import Series
-from custom_components.hafo.inputs import async_get_rows
+from custom_components.hafo.inputs import KnownInput, async_get_inputs
 
 from .recorder import NOW
 
@@ -37,14 +37,20 @@ def published(hass: HomeAssistant) -> None:
     publish("sensor.today", 0, 7, "kW")
     publish("sensor.tomorrow", 1, 8000, "W")
     publish("sensor.half_past", 1.5, 4, "kW")
+    publish("sensor.late", 1.75, 4, "kW")
     publish("sensor.outdoor", 0, 20, "°C")
     publish("sensor.energy", 0, 9, "kW")
 
 
-async def _row(hass: HomeAssistant, *equations: str) -> tuple[Floats | None, dict[str, str | None]]:
+async def _known(hass: HomeAssistant, *equations: str) -> tuple[KnownInput | None, dict[str, str | None]]:
     calendar = Calendar.build(START - PAST, PAST + 4)
-    rows, errors = await async_get_rows(hass, [list(equations)], HISTORY, calendar, START)
-    return (rows[0] if rows else None), {name: error.translation_key for name, error in errors.items()}
+    found, errors = await async_get_inputs(hass, [list(equations)], HISTORY, calendar, START)
+    return (found[0] if found else None), {name: error.translation_key for name, error in errors.items()}
+
+
+async def _row(hass: HomeAssistant, *equations: str) -> tuple[Floats | None, dict[str, str | None]]:
+    known, errors = await _known(hass, *equations)
+    return known and known.row, errors
 
 
 @pytest.mark.parametrize(
@@ -73,15 +79,35 @@ async def test_the_hours_to_forecast(hass: HomeAssistant, equations: list[str], 
     assert row[PAST:][: len(expected)].tolist() == pytest.approx(expected)
 
 
+@pytest.mark.parametrize(
+    ("equations", "expected"),
+    [
+        pytest.param(["sensor.flat"], [None] * 4, id="usual-pattern"),
+        pytest.param(["sensor.flat - sensor.rising"], [0, 0, None, None], id="one-of-its-entities-has-none"),
+        pytest.param(["sensor.energy"], [None] * 4, id="its-own-is-of-something-else"),
+        pytest.param(["sensor.flat", "sensor.today", "sensor.tomorrow"], [1, 1, 2, None], id="fills-in"),
+        pytest.param(["sensor.flat", "sensor.late", "sensor.tomorrow"], [None, 2, 1, 1], id="most-of-an-hour"),
+    ],
+)
+async def test_which_equation_tells_an_hour(
+    hass: HomeAssistant, equations: list[str], expected: list[int | None]
+) -> None:
+    """It is the one that most of the hour is from, and none where the input follows its usual pattern."""
+    known, _ = await _known(hass, *equations)
+    assert known is not None
+    assert known.sources == tuple(None if index is None else equations[index] for index in expected)
+
+
 async def test_the_past_of_an_input_with_a_forecast_is_what_it_was(hass: HomeAssistant) -> None:
     """Without one, it is what the pattern would have said."""
     row, _ = await _row(hass, "sensor.rising")
     assert row is not None
     assert row[PAST - 3 : PAST].tolist() == [PAST - 3, PAST - 2, PAST - 1]
     hass.states.async_remove("sensor.rising")
-    row, _ = await _row(hass, "sensor.rising")
-    assert row is not None
-    assert row[PAST - 1] == PAST - 1 - 48 - 12
+    known, _ = await _known(hass, "sensor.rising")
+    assert known is not None
+    assert known.row[PAST - 1] == PAST - 1 - 48 - 12
+    assert known.past[PAST - 1] == PAST - 1
 
 
 async def test_the_past_comes_from_the_first_that_knows_it(hass: HomeAssistant) -> None:
