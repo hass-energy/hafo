@@ -164,7 +164,7 @@ The sensors stay the same, with their entity IDs and their history.
 So does every setting that the new forecaster also has.
 
 When the new forecaster has settings that the old one didn't, the form shows them after you click **Submit**.
-Check them, and click **Submit** again.
+Nothing is saved until you have checked them and clicked **Submit** again.
 
 A forecaster that doesn't learn from inputs ignores them.
 HAFO keeps them, so they are there again when you go back to one that does.

@@ -159,6 +159,7 @@ def run(name: str, directory: Path) -> None:
     ):
         if task.existing is not None:
             live.run(_async_add_forecast(live, task.existing))
+        before = {entry.entry_id for entry in live.hass.config_entries.async_entries(DOMAIN)}
         live.configure(context)
         page.goto(f"{live.url}/config/helpers")
         page.get_by_role("button", name="Create helper").wait_for()
@@ -166,9 +167,11 @@ def run(name: str, directory: Path) -> None:
         _serve(session)
         with suppress(PlaywrightError):
             page.screenshot(path=directory / "end.png")
-        forecasts = [{**entry.data, **entry.options} for entry in live.hass.config_entries.async_entries(DOMAIN)]
+        entries = live.hass.config_entries.async_entries(DOMAIN)
+        forecasts = [{**entry.data, **entry.options} for entry in entries]
+        replaced = not before <= {entry.entry_id for entry in entries}
         result = {
-            "problems": find_problems(task, forecasts),
+            "problems": find_problems(task, forecasts, replaced=replaced),
             "outcome": session.outcome,
             **session.counts,
             "forecasts": forecasts,
