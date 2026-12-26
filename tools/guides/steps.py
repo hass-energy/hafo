@@ -8,19 +8,20 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 import json
 import re
-from typing import Any
+from typing import TypedDict, Unpack
 
 from playwright.sync_api import Locator, Page
 
 from custom_components.hafo.const import CONF_FORECAST_DAYS, CONF_HIGHEST, CONF_HISTORY_DAYS, CONF_LOWEST, DOMAIN
 from custom_components.hafo.forecasters.limits import Limits
+from custom_components.hafo.settings import Settings
 from tools.live_hass import PROJECT_ROOT, LiveHomeAssistant
 
 from .capture import Capture
 
 _INTEGRATION = PROJECT_ROOT / "custom_components" / DOMAIN
 _NAME: str = json.loads((_INTEGRATION / "manifest.json").read_text(encoding="utf-8"))["name"]
-_ENGLISH: dict[str, Any] = json.loads((_INTEGRATION / "translations" / "en.json").read_text(encoding="utf-8"))
+_ENGLISH = json.loads((_INTEGRATION / "translations" / "en.json").read_text(encoding="utf-8"))
 _STEPS = _ENGLISH["config"]["step"]
 _FORM = _STEPS["settings"]
 _ADVANCED = _FORM["sections"]["advanced"]
@@ -31,6 +32,17 @@ _LIMIT_CHOICES = _ENGLISH["selector"]["limit"]["choices"]
 FORECAST_MS = 30_000
 
 type Limit = float | str
+
+
+class Filled(TypedDict, total=False):
+    """What to fill in the form with."""
+
+    inputs: Sequence[Sequence[str]]
+    outputs: Sequence[str]
+    history_days: int
+    forecast_days: int
+    lowest: Limit
+    highest: Limit
 
 
 @dataclass
@@ -56,21 +68,21 @@ class Steps:
         self.page.goto(self.live.url)
         self.page.locator("ha-sidebar").wait_for()
 
-    def add_forecast(self, forecaster: str, *, outputs: Sequence[str], **settings: Any) -> None:
+    def add_forecast(self, forecaster: str, **settings: Unpack[Filled]) -> None:
         """Create a forecast. Outputs and the sources of each input are equations of the names of entities."""
         self._open_helpers()
         self._choose_forecaster(forecaster)
-        self._fill_form(outputs=outputs, **settings)
+        self._fill_form(settings)
         self._submit()
 
-    def change_forecast(self, name: str, **settings: Any) -> None:
+    def change_forecast(self, name: str, **settings: Unpack[Filled]) -> None:
         """Change the settings of a forecast."""
         self._open_forecast(name)
         self.capture.click(self._dialog.get_by_role("button", name="Settings"), "Open its settings")
         self.capture.click(self._dialog.get_by_text(f"{_NAME} options"), "Open the options")
         self._button("Submit").wait_for()
         self.capture.shoot("Its current settings")
-        self._fill_form(**settings)
+        self._fill_form(settings)
         self._submit()
         self._close_dialogs()
 
@@ -80,11 +92,11 @@ class Steps:
         self.capture.shoot(f"{name} Forecast")
         self._close_dialogs()
 
-    def check_forecast(self, name: str, **settings: Any) -> None:
+    def check_forecast(self, name: str, **settings: Unpack[Filled]) -> None:
         """Fail unless a forecast has these settings, and its sensor stays within its limits."""
         entry = next(entry for entry in self.live.hass.config_entries.async_entries(DOMAIN) if entry.title == name)
-        stored = {**entry.data, **entry.options}
-        found = {key: stored.get(key, stored["advanced"].get(key)) for key in settings}
+        stored = Settings(**{**entry.data, **entry.options})
+        found = {key: {**stored, **stored["advanced"]}.get(key) for key in settings}
         assert found == settings, f"{name} has {found} rather than {settings}"
         limits = Limits.from_settings(stored)
         sensor = f"sensor.{re.sub(r'[^a-z0-9]+', '_', name.lower())}_forecast"
@@ -138,26 +150,18 @@ class Steps:
         self.page.goto(f"{self.live.url}/config/helpers")
         self.page.locator("ha-sidebar").wait_for()
 
-    def _fill_form(
-        self,
-        *,
-        inputs: Sequence[Sequence[str]] = (),
-        outputs: Sequence[str] = (),
-        lowest: Limit | None = None,
-        highest: Limit | None = None,
-        **days: int,
-    ) -> None:
-        for number, sources in enumerate(inputs, start=1):
+    def _fill_form(self, settings: Filled) -> None:
+        for number, sources in enumerate(settings.get("inputs", ()), start=1):
             label = f"{_FORM['data']['inputs']} {number}"
             for position, equation in enumerate(sources, start=1):
                 self._write_equation(label if position == 1 else _SOURCE.format(name=label, number=position), equation)
-        for number, equation in enumerate(outputs, start=1):
+        for number, equation in enumerate(settings.get("outputs", ()), start=1):
             self._write_equation(f"{_FORM['data']['outputs']} {number}", equation)
         for name in (CONF_HISTORY_DAYS, CONF_FORECAST_DAYS):
-            if name in days:
+            if (days := settings.get(name)) is not None:
                 box = self._dialog.get_by_role("spinbutton", name=_FORM["data"][name])
-                self.capture.fill(box, str(days[name]), _FORM["data"][name])
-        limits = {CONF_LOWEST: lowest, CONF_HIGHEST: highest}
+                self.capture.fill(box, str(days), _FORM["data"][name])
+        limits = {name: settings.get(name) for name in (CONF_LOWEST, CONF_HIGHEST)}
         if any(limit is not None for limit in limits.values()):
             section = self._dialog.get_by_role("button", name=_ADVANCED["name"])
             if section.get_attribute("aria-expanded") != "true":

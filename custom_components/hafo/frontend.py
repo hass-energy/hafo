@@ -20,8 +20,8 @@ from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from .const import DOMAIN
-from .inputs import Input
 from .preview import websocket_preview_input
+from .settings import Input
 
 BUNDLE = Path(__file__).parent / "www" / "hafo-selectors.min.js"
 

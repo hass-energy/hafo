@@ -3,7 +3,6 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from itertools import permutations
-from typing import Any
 
 from custom_components.hafo.const import CONF_ADVANCED, CONF_FORECAST_TYPE
 from custom_components.hafo.forecasters import FORECASTERS
@@ -11,7 +10,7 @@ from custom_components.hafo.forecasters import FORECASTERS
 ANY = tuple(FORECASTERS)
 WITH_INPUTS = tuple(name for name, forecaster in FORECASTERS.items() if forecaster.uses_inputs)
 
-type Settings = Mapping[str, Any]
+type Settings = Mapping[str, object]
 
 
 @dataclass(frozen=True)
@@ -105,7 +104,8 @@ def find_problems(task: Task, forecasts: Sequence[Settings]) -> list[str]:
     """Return what is wrong with the forecasts that there are afterwards."""
     if len(forecasts) != 1:
         return [f"There should be one forecast, but there are {len(forecasts)}"]
-    found = {**forecasts[0], **forecasts[0].get(CONF_ADVANCED, {})}
+    advanced = forecasts[0].get(CONF_ADVANCED)
+    found = {**forecasts[0], **(advanced if isinstance(advanced, Mapping) else {})}
     return [
         f"{name} should be {wanted!r}, but is {found.get(name)!r}"
         for name, wanted in task.settings.items()
@@ -113,7 +113,7 @@ def find_problems(task: Task, forecasts: Sequence[Settings]) -> list[str]:
     ]
 
 
-def _matches(wanted: Any, found: Any) -> bool:
+def _matches(wanted: object, found: object) -> bool:
     if isinstance(wanted, tuple):
         return any(_matches(item, found) for item in wanted)
     if isinstance(wanted, list) and isinstance(found, list):

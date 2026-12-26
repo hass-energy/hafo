@@ -21,7 +21,7 @@ import shlex
 import subprocess
 import sys
 import time
-from typing import Any
+from typing import NotRequired, TypedDict
 
 from tools.demo_home import NOW
 from tools.live_hass import PROJECT_ROOT
@@ -93,11 +93,32 @@ def model_environment() -> dict[str, str]:
     }
 
 
-def run_task(name: str, directory: Path, *, model: str, dollars: float, seconds: float) -> dict[str, Any]:
+class Report(TypedDict):
+    """What the model said at the end, what it cost, and what went wrong if it stopped with an error."""
+
+    report: str
+    dollars: NotRequired[float]
+    problems: NotRequired[list[str]]
+
+
+class Result(TypedDict):
+    """How a run went."""
+
+    task: str
+    problems: list[str]
+    report: str
+    seconds: float
+    dollars: float
+    actions: NotRequired[int]
+    refused: NotRequired[int]
+    errors_shown: NotRequired[int]
+
+
+def run_task(name: str, directory: Path, *, model: str, dollars: float, seconds: float) -> Result:
     """Have the model try a task once, and return how that went."""
     folder = directory / "model"
     folder.mkdir(parents=True)
-    result: dict[str, Any] = {"task": name, "report": "", "seconds": 0.0, "dollars": 0.0}
+    result: Result = {"task": name, "problems": [], "report": "", "seconds": 0.0, "dollars": 0.0}
     with (directory / "session.log").open("wb") as log:
         session = subprocess.Popen(  # noqa: S603 (the name is one of the tasks)
             [sys.executable, "-W", "ignore", "-m", "tools.ux_bench.session", name, str(directory)],
@@ -127,7 +148,8 @@ def run_task(name: str, directory: Path, *, model: str, dollars: float, seconds:
         result["seconds"] = round(time.monotonic() - began, 1)
         session.communicate(timeout=END_SECONDS)
         result |= json.loads((directory / "result.json").read_text(encoding="utf-8"))
-        result |= read_report((directory / "model.jsonl").read_text(encoding="utf-8").splitlines())
+        lines = (directory / "model.jsonl").read_text(encoding="utf-8").splitlines()
+        result = {**result, **read_report(lines)}
     except (OSError, subprocess.TimeoutExpired, TimeoutError) as error:
         result["problems"] = [f"It didn't finish: {error}. See {directory}"]
     finally:
@@ -147,17 +169,19 @@ def _wait_for(file: Path, session: subprocess.Popen[bytes]) -> str:
     raise TimeoutError(msg)
 
 
-def read_report(lines: Iterable[str]) -> dict[str, Any]:
+def read_report(lines: Iterable[str]) -> Report:
     """Return what the model said at the end, and what it cost."""
     for line in lines:
         event = json.loads(line)
         if event.get("type") == "result":
-            report = {"report": event.get("result", ""), "dollars": event.get("total_cost_usd", 0.0)}
-            return {**report, "problems": ["The model stopped with an error"]} if event.get("is_error") else report
+            report: Report = {"report": event.get("result", ""), "dollars": event.get("total_cost_usd", 0.0)}
+            if event.get("is_error"):
+                report["problems"] = ["The model stopped with an error"]
+            return report
     return {"report": "The model stopped without a word."}
 
 
-def write_report(results: list[dict[str, Any]], model: str) -> str:
+def write_report(results: list[Result], model: str) -> str:
     """Return the results as Markdown, with the model's own words about each run."""
     met = sum(not result["problems"] for result in results)
     lines = [

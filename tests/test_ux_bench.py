@@ -2,11 +2,10 @@
 
 import json
 from pathlib import Path
-from typing import Any
 
 import pytest
 
-from tools.ux_bench.run import model_command, read_report, task_prompt, write_report
+from tools.ux_bench.run import Result, model_command, read_report, task_prompt, write_report
 from tools.ux_bench.tasks import ANY, TASKS, Task, find_problems
 
 TASK = Task(
@@ -19,7 +18,7 @@ TASK = Task(
         "inputs": [(["sensor.c"], ["sensor.c", "weather.home.temperature"])],
     },
 )
-MET: dict[str, Any] = {
+MET: dict[str, object] = {
     "forecast_type": "regression",
     "inputs": [["sensor.c"]],
     "outputs": ["sensor.a-sensor.b"],
@@ -44,7 +43,7 @@ def test_the_right_settings_meet_the_goal() -> None:
         ([{**MET, "inputs": [["sensor.c", "sensor.d"]]}], "inputs should be"),
     ],
 )
-def test_other_settings_dont(forecasts: list[dict[str, Any]], problem: str) -> None:
+def test_other_settings_dont(forecasts: list[dict[str, object]], problem: str) -> None:
     """Each thing that is wrong is named."""
     (found,) = find_problems(TASK, forecasts)
     assert problem in found
@@ -68,10 +67,18 @@ def test_report() -> None:
     """A run counts as met when nothing is wrong."""
     events = [{"type": "assistant"}, {"type": "result", "result": "It was easy.", "total_cost_usd": 0.12}]
     said = read_report(map(json.dumps, events))
-    numbers = {"actions": 9, "refused": 1, "errors_shown": 0, "seconds": 30.0}
-    runs = [
-        {"task": "solar", "problems": [], **numbers, **said},
-        {"task": "price", "problems": ["highest should be 1"], "dollars": 0.0, "report": ""},
+    runs: list[Result] = [
+        {
+            "task": "solar",
+            "problems": [],
+            "dollars": 0.0,
+            "seconds": 30.0,
+            "actions": 9,
+            "refused": 1,
+            "errors_shown": 0,
+            **said,
+        },
+        {"task": "price", "problems": ["highest should be 1"], "dollars": 0.0, "seconds": 600.0, "report": ""},
     ]
     report = write_report(runs, "haiku")
     assert "1 of 2 runs met their goal, with haiku" in report
@@ -90,6 +97,6 @@ def test_report() -> None:
         ),
     ],
 )
-def test_a_model_that_fails(events: list[dict[str, Any]], expected: dict[str, Any]) -> None:
+def test_a_model_that_fails(events: list[dict[str, object]], expected: dict[str, object]) -> None:
     """A model that couldn't try isn't mistaken for one that didn't manage."""
     assert read_report(map(json.dumps, events)) == expected

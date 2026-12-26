@@ -64,10 +64,14 @@ ignore = [
     'TC002',   # Don't use TYPE_CHECKING blocks
     'TC003',   # Don't use TYPE_CHECKING blocks
     'BLE001',  # Do not catch blind exception - integration code needs to handle various exception types gracefully
-    'ANN401',  # Dynamically typed expressions - legitimate use of Any for **kwargs parameters
+    'ANN401',  # Dynamically typed expressions - TID251 bans Any where it is imported
     'TRY300',  # Consider moving statement to else block - overly pedantic about code structure
     'TRY301',  # Abstract raise to inner function - overly pedantic, creates unnecessary indirection
 ]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"typing.Any" = { msg = "Use a precise type, a TypedDict or Protocol, a TypeVar, or object, which has to be narrowed before use. Where Home Assistant's own signatures need it, add # noqa: TID251 to the import with the reason." }
+"typing.cast" = { msg = "Fix the types, or narrow them with a check." }
 
 [tool.ruff.lint.isort]
 known-first-party = ["hafo"]

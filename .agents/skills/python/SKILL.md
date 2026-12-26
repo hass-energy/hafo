@@ -30,6 +30,15 @@ Type objects at boundaries as early as possible.
 Use TypedDict and TypeGuard to narrow types early and use throughout.
 Prefer the type system over runtime checks - tests should never verify things the type checker can identify.
 
+`typing.Any` and `typing.cast` are banned.
+Instead, in this order:
+
+1. The precise type, such as a `TypedDict` for a dictionary with known keys. A forecast's settings are a `Settings` from `settings.py`.
+2. A `TypeVar`, or a `Protocol` for something that isn't ours.
+3. `object`, narrowed with `isinstance` before use. This suits what other integrations publish, which can be anything.
+
+Where a signature of Home Assistant needs `Any`, such as `user_input: dict[str, Any]`, add `# noqa: TID251` to the import with the reason in parentheses.
+
 ## Async programming
 
 - All external I/O must be async

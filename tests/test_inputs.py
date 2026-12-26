@@ -1,7 +1,6 @@
 """Tests for bringing inputs together over the past and the hours to forecast."""
 
 from datetime import timedelta
-from typing import Any
 
 from homeassistant.core import HomeAssistant
 import numpy as np
@@ -30,7 +29,7 @@ def published(hass: HomeAssistant) -> None:
 
     def publish(name: str, first: float, value: float, unit: str) -> None:
         points = [{"time": hour_time(START) + timedelta(hours=first + hour), "value": value} for hour in range(2)]
-        attributes: dict[str, Any] = {"forecast": points, "unit_of_measurement": unit}
+        attributes: dict[str, object] = {"forecast": points, "unit_of_measurement": unit}
         hass.states.async_set(name, "1", {**attributes, "interpolation_mode": "previous"})
 
     publish("sensor.rising", 0, 1000, "W")

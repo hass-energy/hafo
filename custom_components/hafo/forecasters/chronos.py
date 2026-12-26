@@ -1,14 +1,14 @@
 """Forecast with a network that has already learned from many other series."""
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Self
+from typing import Self
 
 import numpy as np
 
 from custom_components.hafo.calendar import HOURS_PER_DAY
 from custom_components.hafo.const import CONF_ADVANCED, CONF_CONTEXT_DAYS
+from custom_components.hafo.settings import Settings
 
 from .base import QUANTILES, Download, Forecast, Forecaster, Problem
 from .limits import Limits
@@ -48,7 +48,7 @@ class Chronos3(Forecaster):
     path: Path
 
     @classmethod
-    def from_settings(cls, settings: Mapping[str, Any], downloads: Path) -> Self:
+    def from_settings(cls, settings: Settings, downloads: Path) -> Self:
         """Return the forecaster with a forecast's settings, and the folder its download is in."""
         return cls(
             settings[cls.days_setting],

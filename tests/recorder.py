@@ -2,9 +2,8 @@
 
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Any
 
-from homeassistant.components.recorder.models import StatisticMeanType
+from homeassistant.components.recorder.models import StatisticData, StatisticMeanType
 from homeassistant.components.recorder.statistics import async_import_statistics
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
@@ -33,7 +32,7 @@ async def async_add_sensor(
     """Give a sensor a state, and long-term statistics that end at the current hour, leaving out NaN."""
     hass.states.async_set(entity_id, "1.0", {"unit_of_measurement": unit, "device_class": kind, "friendly_name": name})
     first = epoch_hour(dt_util.utcnow()) - len(values)
-    rows: list[Any] = [
+    rows: list[StatisticData] = [
         {"start": dt_util.as_utc(hour_time(first + hour)), "mean": float(value)}
         for hour, value in enumerate(values)
         if np.isfinite(value)
@@ -55,7 +54,7 @@ async def async_add_sensor(
     await async_wait_recording_done(hass)
 
 
-async def async_setup_forecast(hass: HomeAssistant, outputs: list[str], **settings: Any) -> MockConfigEntry:
+async def async_setup_forecast(hass: HomeAssistant, outputs: list[str], **settings: object) -> MockConfigEntry:
     """Set up a forecast that repeats past days."""
     data = {
         "forecast_type": "historical_shift",

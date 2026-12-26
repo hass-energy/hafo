@@ -79,11 +79,10 @@ class HafoForecastSensor(CoordinatorEntity[ForecastCoordinator], SensorEntity):
         self._attr_native_value = (begun[-1] if begun else result.forecast[0]).value
         self._attr_native_unit_of_measurement = result.unit
         self._attr_device_class = self._device_class(result.unit)
-        settings = self.coordinator.settings
         # HAEO reads the forecast in this format
         self._attr_extra_state_attributes = {
             ATTR_OUTPUT: self._output,
-            **{key: settings[key] for key in SHOWN_SETTINGS if key in settings},
+            **{key: value for key, value in self.coordinator.settings.items() if key in SHOWN_SETTINGS},
             ATTR_LAST_UPDATED: result.generated_at.isoformat(),
             ATTR_INTERPOLATION_MODE: INTERPOLATION_MODE_PREVIOUS,
             ATTR_FORECAST: [

@@ -1,6 +1,6 @@
 """Show in the form what is known of an input, before a forecast is made with it."""
 
-from typing import Any, Final
+from typing import Any, Final  # noqa: TID251 (Home Assistant's type of a message)
 
 from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.components.websocket_api.decorators import async_response, require_admin, websocket_command
@@ -12,7 +12,8 @@ import voluptuous as vol
 from .calendar import HOURS_PER_DAY, SECONDS_PER_HOUR, Calendar, Floats, epoch_hour
 from .const import DOMAIN
 from .history import async_get_history
-from .inputs import Input, async_get_inputs, entities_used
+from .inputs import async_get_inputs, entities_used
+from .settings import Input
 
 # What is shown
 PAST_HOURS: Final = 2 * HOURS_PER_DAY
@@ -21,7 +22,7 @@ HOURS_AHEAD: Final = 7 * HOURS_PER_DAY
 HISTORY_HOURS: Final = 28 * HOURS_PER_DAY
 
 
-async def async_preview_input(hass: HomeAssistant, equations: Input) -> dict[str, Any] | None:
+async def async_preview_input(hass: HomeAssistant, equations: Input) -> dict[str, object] | None:
     """Return the values of an input in the hours around now, or None when nothing tells what it was."""
     now = epoch_hour(dt_util.utcnow())
     history = await async_get_history(hass, entities_used(equations), now - HISTORY_HOURS, HISTORY_HOURS)

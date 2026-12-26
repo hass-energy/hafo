@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from itertools import chain
 import logging
-from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CoreState, HomeAssistant
@@ -21,7 +20,8 @@ from .downloads import async_ensure_download, download_folder
 from .errors import ForecastError, Reason
 from .forecasters import FORECASTERS, QUANTILES, Forecaster, Problem
 from .history import async_get_history, evaluate
-from .inputs import Input, async_get_inputs, entities_used
+from .inputs import async_get_inputs, entities_used
+from .settings import Settings
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ class ForecastResult:
     generated_at: datetime
 
 
-def create_forecaster(hass: HomeAssistant, settings: Mapping[str, Any]) -> Forecaster:
+def create_forecaster(hass: HomeAssistant, settings: Settings) -> Forecaster:
     """Return the forecaster a forecast's settings ask for."""
     forecast_type = settings[CONF_FORECAST_TYPE]
     if forecast_type not in FORECASTERS:
@@ -60,13 +60,13 @@ def create_forecaster(hass: HomeAssistant, settings: Mapping[str, Any]) -> Forec
 
 
 async def async_get_problems(
-    hass: HomeAssistant, settings: Mapping[str, Any], now: datetime
+    hass: HomeAssistant, settings: Settings, now: datetime
 ) -> tuple[dict[str, tuple[Problem, str | None]], dict[str, ForecastError]]:
     """Return the forecast to make of each output with its unit, and why the other outputs and inputs can't be used."""
     forecaster = create_forecaster(hass, settings)
     hours, current = forecaster.history_hours, epoch_hour(now)
-    outputs: list[str] = settings[CONF_OUTPUTS]
-    inputs: list[Input] = settings.get(CONF_INPUTS, [])
+    outputs = settings[CONF_OUTPUTS]
+    inputs = settings.get(CONF_INPUTS, [])
     used = entities_used([*outputs, *chain.from_iterable(inputs)])
     history = await async_get_history(hass, used, current - hours, hours)
     calendar = Calendar.build(current - hours, hours + forecaster.horizon)
@@ -103,8 +103,8 @@ class ForecastCoordinator(DataUpdateCoordinator[dict[str, ForecastResult]]):
     def __init__(self, hass: HomeAssistant, entry: HafoConfigEntry) -> None:
         """Initialize from a config entry, where its options replace what it was created with."""
         super().__init__(hass, _LOGGER, config_entry=entry, name=f"{DOMAIN}_{entry.title}")
-        self.settings: Mapping[str, Any] = {**entry.data, **entry.options}
-        self.outputs: list[str] = self.settings[CONF_OUTPUTS]
+        self.settings = Settings(**{**entry.data, **entry.options})
+        self.outputs = self.settings[CONF_OUTPUTS]
         self._forecaster = create_forecaster(hass, self.settings)
 
     async def async_start(self) -> None:

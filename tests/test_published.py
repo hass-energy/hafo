@@ -1,7 +1,6 @@
 """Tests for reading the forecasts that entities publish."""
 
 from datetime import datetime, timedelta
-from typing import Any
 
 from homeassistant.components.weather import Forecast
 from homeassistant.core import HomeAssistant
@@ -19,7 +18,7 @@ START = epoch_hour(NOW)
 HOUR = datetime(2026, 6, 15, 12, tzinfo=dt_util.UTC)
 
 
-def _points(*values: float, every: float = 1, first: float = 0) -> list[dict[str, Any]]:
+def _points(*values: float, every: float = 1, first: float = 0) -> list[dict[str, object]]:
     return [
         {"time": (HOUR + timedelta(hours=first + number * every)).isoformat(), "value": value}
         for number, value in enumerate(values)
@@ -75,14 +74,14 @@ async def test_something_else_is_not_a_forecast(hass: HomeAssistant, forecast: o
     assert await async_get_forecasts(hass, ["sensor.a"], START, 3) == {}
 
 
-def _items(time: str, name: str, *values: object, every: float = 1, first: float = 0) -> list[dict[str, Any]]:
+def _items(time: str, name: str, *values: object, every: float = 1, first: float = 0) -> list[dict[str, object]]:
     """Return a forecast with other names for the time and the value."""
     times = [HOUR + timedelta(hours=first + number * every) for number in range(len(values))]
     return [{time: begin.isoformat(), name: value} for begin, value in zip(times, values, strict=True)]
 
 
 def _by_time(*values: float, every: float, first: float = 0) -> dict[str, float]:
-    return {item["time"]: item["value"] for item in _points(*values, every=every, first=first)}
+    return {(HOUR + timedelta(hours=first + number * every)).isoformat(): value for number, value in enumerate(values)}
 
 
 @pytest.mark.parametrize(
@@ -138,7 +137,7 @@ def _by_time(*values: float, every: float, first: float = 0) -> dict[str, float]
     ],
 )
 async def test_formats_of_other_integrations(
-    hass: HomeAssistant, attributes: dict[str, Any], expected: list[float], unit: str
+    hass: HomeAssistant, attributes: dict[str, object], expected: list[float], unit: str
 ) -> None:
     """Prices and averages hold for their period, and power at a moment is joined by lines."""
     hass.states.async_set("sensor.a", "1", {**attributes, "unit_of_measurement": "own"})

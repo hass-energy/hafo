@@ -1,14 +1,14 @@
 """Keep readings and forecasts within what makes sense."""
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 import math
-from typing import Any, Self
+from typing import Self
 
 import numpy as np
 
 from custom_components.hafo.calendar import Floats
 from custom_components.hafo.const import CONF_ADVANCED, CONF_HIGHEST, CONF_LOWEST, LIMIT_AUTO, LIMIT_NONE
+from custom_components.hafo.settings import Settings
 
 # Readings are ordinary up to where only this percentage of them is more extreme
 RARE_PERCENT = 1.0
@@ -25,7 +25,7 @@ class Limits:
     highest: float | None = None
 
     @classmethod
-    def from_settings(cls, settings: Mapping[str, Any]) -> Self:
+    def from_settings(cls, settings: Settings) -> Self:
         """Return the limits in a forecast's settings."""
         advanced = settings[CONF_ADVANCED]
         return cls(_limit(advanced[CONF_LOWEST], -math.inf), _limit(advanced[CONF_HIGHEST], math.inf))

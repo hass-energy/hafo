@@ -21,10 +21,21 @@ from custom_components.hafo.forecasters.network import LEVELS, Weights, forecast
 from custom_components.hafo.forecasters.regression import Regression
 from custom_components.hafo.forecasters.similar_days import SimilarDays
 from custom_components.hafo.forecasters.typical_week import TypicalWeek
+from custom_components.hafo.settings import Settings
 
 from .tiny_network import write_tiny_network
 
 SYDNEY = ZoneInfo("Australia/Sydney")
+
+
+def _settings(*, lowest: str | float = "auto", highest: str | float = "auto") -> Settings:
+    return {
+        "forecast_type": Chronos3.forecast_type,
+        "outputs": ["sensor.load"],
+        "history_days": 7,
+        "forecast_days": 2,
+        "advanced": {"context_days": 56, "lowest": lowest, "highest": highest},
+    }
 
 
 def _problem(calendar: Calendar, output: Floats, *inputs: Floats) -> Problem:
@@ -239,7 +250,7 @@ def test_limits_of_what_is_learned_from(lowest: str | float, highest: str | floa
     """Each end is a number, worked out from the readings, or not limited."""
     output = np.tile([1.0, 2.0, 3.0], 500)
     output[[10, 20]] = -500, 250
-    limits = Limits.from_settings({"advanced": {"lowest": lowest, "highest": highest}})
+    limits = Limits.from_settings(_settings(lowest=lowest, highest=highest))
     clipped = limits.clip_readings(output, 3)
     assert clipped[[10, 20]].tolist() == expected
     np.testing.assert_array_equal(np.delete(clipped, [10, 20]), np.delete(output, [10, 20]))
@@ -458,11 +469,7 @@ def test_chronos_after_a_spike(tiny_model: Path) -> None:
 @pytest.mark.parametrize(("highest", "shown"), [("auto", False), (100.0, False), (1000.0, True), ("none", True)])
 def test_chronos_with_a_limit(tiny_model: Path, highest: str | float, *, shown: bool) -> None:
     """How large a spike is only matters up to where it is cut down."""
-    settings = {
-        "forecast_days": 2,
-        "advanced": {"context_days": 56, "lowest": "auto", "highest": highest},
-    }
-    downloaded = Chronos3.from_settings(settings, tiny_model.parent)
+    downloaded = Chronos3.from_settings(_settings(highest=highest), tiny_model.parent)
     chronos = Chronos3(downloaded.days, downloaded.context_days, tiny_model, limits=downloaded.limits)
     spike, larger = LOAD[:HISTORY].copy(), LOAD[:HISTORY].copy()
     spike[-500], larger[-500] = 250.0, 500.0
