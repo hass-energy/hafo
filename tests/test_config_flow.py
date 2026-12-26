@@ -5,6 +5,7 @@ from typing import Any  # noqa: TID251 (which keys a step's result has depends o
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState, ConfigFlowResult
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
 import pytest
 
 from custom_components.hafo.const import DOMAIN
@@ -198,7 +199,12 @@ async def test_change(hass: HomeAssistant) -> None:
     """Every setting can be changed, starting from the current ones."""
     entry = await async_setup_forecast(hass, ["sensor.load"])
     form = _shown(await hass.config_entries.options.async_init(entry.entry_id))
-    assert form["data_schema"]({}) == {"outputs": ["sensor.load"], "history_days": 7, "advanced": ADVANCED}
+    assert form["data_schema"]({}) == {
+        "forecast_type": "historical_shift",
+        "outputs": ["sensor.load"],
+        "history_days": 7,
+        "advanced": ADVANCED,
+    }
 
     async def submit(**values: Any) -> dict[str, Any]:
         return _shown(await hass.config_entries.options.async_configure(form["flow_id"], values))
@@ -216,6 +222,55 @@ async def test_change(hass: HomeAssistant) -> None:
         "sensor.new",
         "sensor.load_ac_forecast",
     ]
+
+
+async def test_swapping_the_forecaster(hass: HomeAssistant) -> None:
+    """The sensor stays, and so do the inputs while there is a forecaster that doesn't use them."""
+    inputs = [["sensor.ac"]]
+    values = {"outputs": ["sensor.load"], "forecast_days": 2, "inputs": inputs, "advanced": {**ADVANCED, "lowest": 1}}
+    entry = (await _create(hass, values, "regression"))["result"]
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    (sensor,) = er.async_entries_for_config_entry(registry, entry.entry_id)
+    registry.async_update_entity(sensor.entity_id, new_entity_id="sensor.mine")
+
+    async def swap(kind: str, *more: str) -> dict[str, Any]:
+        """Swap the forecaster, and return what its sensor shows, or the form when that asks for more settings."""
+        form = _shown(await hass.config_entries.options.async_init(entry.entry_id))
+        form = _shown(await hass.config_entries.options.async_configure(form["flow_id"], {"forecast_type": kind}))
+        if more:
+            assert form["errors"] == {"forecast_type": "more_settings"}
+            assert set(form["data_schema"]({})) == {"forecast_type", *FORECASTERS[kind].setting_names()}
+            assert set(more) <= set(form["data_schema"]({}))
+            form = _shown(await hass.config_entries.options.async_configure(form["flow_id"], {}))
+        assert form["type"] is FlowResultType.CREATE_ENTRY
+        await hass.async_block_till_done()
+        assert [known.entity_id for known in er.async_entries_for_config_entry(registry, entry.entry_id)] == [
+            "sensor.mine"
+        ]
+        state = hass.states.get("sensor.mine")
+        assert state is not None
+        assert state.attributes["forecast_type"] == kind
+        assert entry.runtime_data.settings["advanced"]["lowest"] == 1
+        return {**state.attributes}
+
+    assert (await swap("boosted_trees"))["inputs"] == inputs
+    assert "inputs" not in await swap("typical_week")
+    repeated = await swap("historical_shift", "history_days")
+    assert "forecast_days" not in repeated
+    assert len(repeated["forecast"]) == 7 * 24
+    back = await swap("regression", "inputs", "forecast_days")
+    assert (back["inputs"], back["forecast_days"]) == (inputs, 2)
+
+
+async def test_a_swapped_forecast_twice(hass: HomeAssistant) -> None:
+    """The settings that it only keeps don't make it another one."""
+    entry = await async_setup_forecast(hass, ["sensor.load"], forecast_type="regression", forecast_days=2, inputs=[])
+    form = _shown(await hass.config_entries.options.async_init(entry.entry_id))
+    await hass.config_entries.options.async_configure(form["flow_id"], {"forecast_type": "typical_week"})
+    await hass.async_block_till_done()
+    again = await _create(hass, {"outputs": ["sensor.load"], "forecast_days": 2}, "typical_week")
+    assert (again["type"], again["reason"]) == (FlowResultType.ABORT, "already_configured")
 
 
 async def test_changing_a_forecast_that_could_not_start(hass: HomeAssistant) -> None:

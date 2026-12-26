@@ -114,6 +114,29 @@ async def test_a_forecast(load: str, hass: HomeAssistant, contents: bytes, aiocl
     assert not _path(hass).exists()
 
 
+async def test_swapping_the_forecaster(
+    load: str, hass: HomeAssistant, contents: bytes, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """The form asks how much history to show the model, which is removed once the forecast no longer uses it."""
+    aioclient_mock.get(URL, content=contents)
+    entry = await async_setup_forecast(hass, [load], forecast_type="typical_week", forecast_days=2)
+    options = hass.config_entries.options
+
+    form = await options.async_init(entry.entry_id)
+    await options.async_configure(form["flow_id"], {"forecast_type": "chronos_3"})
+    assert entry.runtime_data.settings["forecast_type"] == "typical_week"
+    await options.async_configure(form["flow_id"], {})
+    await hass.async_block_till_done()
+    assert entry.runtime_data.settings["advanced"] == {"context_days": 56, **ADVANCED}
+    assert _path(hass).exists()
+
+    form = await options.async_init(entry.entry_id)
+    await options.async_configure(form["flow_id"], {"forecast_type": "typical_week"})
+    await hass.async_block_till_done()
+    assert entry.runtime_data.settings["advanced"] == ADVANCED
+    assert not _path(hass).exists()
+
+
 async def test_setup_waits_for_the_download(
     load: str, hass: HomeAssistant, contents: bytes, aioclient_mock: AiohttpClientMocker
 ) -> None:

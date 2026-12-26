@@ -28,9 +28,11 @@ def test_every_forecaster_has_words() -> None:
 
 
 def test_both_forms_use_the_same_words() -> None:
-    """Changing a forecast shows the same fields as creating it."""
+    """Changing a forecast shows the same fields as creating it, after a list of the menu's forecasters."""
     create, change = ENGLISH["config"]["step"]["settings"], ENGLISH["options"]["step"]["init"]
-    assert all(create[part] == change[part] for part in ("data", "data_description", "sections"))
+    for part in ("data", "data_description", "sections"):
+        assert {name: words for name, words in change[part].items() if name != "forecast_type"} == create[part]
+    assert ENGLISH["selector"]["forecast_type"]["options"] == ENGLISH["config"]["step"]["user"]["menu_options"]
 
 
 def test_the_form_elements_use_the_same_words() -> None:

@@ -18,7 +18,7 @@ from .calendar import HOURS_PER_DAY, Calendar, epoch_hour, hour_time
 from .const import CONF_FORECAST_TYPE, CONF_INPUTS, CONF_OUTPUTS, DOMAIN
 from .downloads import async_ensure_download, download_folder
 from .errors import ForecastError, Reason
-from .forecasters import FORECASTERS, QUANTILES, Forecaster, Problem
+from .forecasters import FORECASTERS, QUANTILES, Forecaster, Problem, settings_in_use
 from .history import async_get_history, evaluate
 from .inputs import async_get_inputs, entities_used
 from .settings import Settings
@@ -103,7 +103,7 @@ class ForecastCoordinator(DataUpdateCoordinator[dict[str, ForecastResult]]):
     def __init__(self, hass: HomeAssistant, entry: HafoConfigEntry) -> None:
         """Initialize from a config entry, where its options replace what it was created with."""
         super().__init__(hass, _LOGGER, config_entry=entry, name=f"{DOMAIN}_{entry.title}")
-        self.settings = Settings(**{**entry.data, **entry.options})
+        self.settings = Settings(**settings_in_use({**entry.data, **entry.options}))
         self.outputs = self.settings[CONF_OUTPUTS]
         self._forecaster = create_forecaster(hass, self.settings)
 

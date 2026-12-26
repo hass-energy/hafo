@@ -157,7 +157,21 @@ To change the configuration after creation:
 3. Adjust the settings
 4. Click **Submit**
 
-To forecast in another way, create another helper.
+### Changing the forecaster
+
+Pick another one in **Forecaster**, at the top of the settings.
+The sensors stay the same, with their entity IDs and their history.
+So does every setting that the new forecaster also has.
+
+When the new forecaster has settings that the old one didn't, the form shows them after you click **Submit**.
+Check them, and click **Submit** again.
+
+A forecaster that doesn't learn from inputs ignores them.
+HAFO keeps them, so they are there again when you go back to one that does.
+
+To compare two forecasters, create another helper instead.
+
+### Changing an output
 
 Changing an equation makes a new sensor for it and removes the old one, as they measure different things.
 

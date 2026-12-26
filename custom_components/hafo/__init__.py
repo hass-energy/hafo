@@ -1,6 +1,5 @@
 """The Home Assistant Forecaster integration."""
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
@@ -18,7 +17,7 @@ from .const import (
 )
 from .coordinator import ForecastCoordinator, HafoConfigEntry
 from .downloads import async_remove_download
-from .forecasters import FORECASTERS, Download
+from .forecasters import FORECASTERS
 from .frontend import async_register_frontend
 
 PLATFORMS: list[Platform] = [Platform.SENSOR]
@@ -30,6 +29,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: HafoConfigEntry) -> bool
     coordinator = ForecastCoordinator(hass, entry)
     await coordinator.async_start()
     entry.runtime_data = coordinator
+    await _async_remove_unused_downloads(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
@@ -65,15 +65,16 @@ async def async_migrate_entry(hass: HomeAssistant, entry: HafoConfigEntry) -> bo
     return True
 
 
-async def async_remove_entry(hass: HomeAssistant, entry: HafoConfigEntry) -> None:
-    """Remove what the forecast had downloaded, unless another one needs it."""
-    download = _download_of(entry)
-    others = hass.config_entries.async_entries(DOMAIN)
-    if download is not None and download not in {_download_of(other) for other in others}:
-        await async_remove_download(hass, download)
+async def async_remove_entry(hass: HomeAssistant, entry: HafoConfigEntry) -> None:  # noqa: ARG001
+    """Remove what only this forecast needed."""
+    await _async_remove_unused_downloads(hass)
 
 
-def _download_of(entry: ConfigEntry) -> Download | None:
-    """Return the file that a forecast needs, if any."""
-    forecaster = FORECASTERS.get(entry.data[CONF_FORECAST_TYPE])
-    return forecaster.download if forecaster else None
+async def _async_remove_unused_downloads(hass: HomeAssistant) -> None:
+    """Remove the files that no forecast needs, as the last one that did can be gone or have another forecaster now."""
+    entries = hass.config_entries.async_entries(DOMAIN)
+    used = {{**entry.data, **entry.options}[CONF_FORECAST_TYPE] for entry in entries}
+    needed = {forecaster.download for forecast_type, forecaster in FORECASTERS.items() if forecast_type in used}
+    for download in {forecaster.download for forecaster in FORECASTERS.values()} - needed:
+        if download is not None:
+            await async_remove_download(hass, download)
