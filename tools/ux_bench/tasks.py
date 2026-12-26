@@ -71,6 +71,18 @@ TASKS = {
             "forecast_days": 7,
         },
     ),
+    "sun": Task(
+        goal="Forecast your grid power over the next 2 days. How much your solar panels make has a big influence on it,"
+        " and you have a solar forecast for today and one for tomorrow.",
+        settings={
+            CONF_FORECAST_TYPE: WITH_INPUTS,
+            "inputs": [
+                _in_any_order("sensor.solar_power", "sensor.solar_forecast_today", "sensor.solar_forecast_tomorrow")
+            ],
+            "outputs": ["sensor.grid_power"],
+            "forecast_days": 2,
+        },
+    ),
     "unlimit": Task(
         goal="Your forecast of your solar power never goes above 3 kW, because it was set up that way."
         " You now have more panels, so remove that limit. It should still never be negative.",

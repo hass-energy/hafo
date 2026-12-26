@@ -61,17 +61,40 @@ These have a forecast that HAFO can read:
 - **Weather entities** with an hourly forecast.
     The list offers each of their values on its own, such as `weather.home.temperature` or `weather.home.cloud_coverage`.
     The rain of `weather.home.precipitation` is in mm or inches per hour, like a sensor of how hard it rains.
+
 - **Sensors with a `forecast` attribute** that is a list of points with a `time` and a `value`.
     HAFO's own sensors have one, so one forecast can explain another.
     The values are joined by straight lines, or each holds until the next when the entity's `interpolation_mode` is `previous`.
+
+- **Sensors of these integrations**:
+
+    | Integration               | What it forecasts                      |
+    | ------------------------- | -------------------------------------- |
+    | AEMO NEM Data             | Electricity price                      |
+    | Amber Electric            | Electricity price                      |
+    | Amber2MQTT                | Electricity price                      |
+    | EMHASS                    | Whatever the sensor is about           |
+    | Flow Power                | Electricity price                      |
+    | HAEO                      | Whatever the sensor is about           |
+    | Nord Pool                 | Electricity price                      |
+    | Open-Meteo Solar Forecast | Solar power, from the sensors of a day |
+    | Solcast                   | Solar power, from the sensors of a day |
+    | Volcast                   | Solar power                            |
+
+Solar integrations have a sensor for each day.
+Add your own solar power sensor, then today's forecast, tomorrow's and so on, to cover all of the days to forecast.
+These sensors show the energy of a day in kWh, but HAFO reads the power of each hour from them, so they go with a sensor in W or kW.
+When there are several for a day, such as one for each side of the roof, add them up in an equation:
+
+```
+sensor.today_east + sensor.today_west
+```
 
 Forecasts can have any interval, such as 5 or 30 minutes, and HAFO turns them into the average of each hour.
 
 In an hour that no forecast covers, the input follows its usual pattern, which is the average of its last few days at the same hour.
 So an input can do without a forecast.
 An equation where only some of the sensors have a forecast still counts with those, and only the others follow their usual pattern.
-
-HAFO can't read a forecast in another format, such as those of most solar and price integrations.
 
 ### Forecast days
 

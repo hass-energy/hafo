@@ -113,6 +113,7 @@ def _with_own_forecasts(
         known = history[entity_id]
         future = np.full(len(calendar) - len(known.values), np.nan)
         if entity_id in forecasts:
+            # The power that a sensor of energy publishes isn't a forecast of itself
             with suppress(ForecastError):
                 future = hourly_averages(in_unit(forecasts[entity_id], known.unit))
         rows[entity_id] = Series(input_row(known.values, future, calendar), known.unit)
