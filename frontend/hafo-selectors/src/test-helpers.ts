@@ -17,13 +17,14 @@ export function fakeHass(overrides: Partial<SelectorHass> = {}): SelectorHass {
   return {
     language: "en",
     localize: () => "",
+    callWS: () => Promise.resolve([]),
     states: {
       "sensor.temperature": entity("Outdoor temperature", "°C"),
       "sensor.humidity": entity("Humidity", "%"),
       "sensor.solar": entity("Solar", "kW", { forecast: [] }),
       "sensor.source": entity("House load", "kW"),
       "light.lamp": entity("Lamp"),
-      "weather.home": entity("Home", undefined, { temperature: 20 }),
+      "weather.home": entity("Home", undefined, { temperature: 20, supported_features: 2 }),
     },
     ...overrides,
   };

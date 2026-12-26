@@ -18,7 +18,7 @@ Choose **Chronos-3**, which is the most accurate for most sensors.
 HAFO downloads its model of 93 MB the first time, and [Forecasters](../user-guide/forecasters/index.md) has the ones that need no download.
 
 The outdoor temperature is an **input**, as it helps to explain what the house uses.
-What it is going to be comes from the weather entity, in the box below it.
+Your own sensor knows what it was until now, and the weather entity what it is going to be, so both go into the same input.
 
 The **output** is an equation: the house load minus the air conditioner.
 Type the start of a sensor's name and pick it from the list, type a minus, and pick the other one.
@@ -27,12 +27,12 @@ One of these sensors is in kW and the other in W, which HAFO takes care of.
 ```guide
 add_forecast(
     "chronos_3",
-    inputs={"Outdoor temperature": ["Home temperature"]},
+    inputs=[["Outdoor temperature", "Home temperature"]],
     outputs=["House load - Air conditioner"],
 )
 check_forecast(
     "House load - Air conditioner",
-    inputs=[{"equation": "sensor.outdoor_temperature", "forecasts": ["weather.home.temperature"]}],
+    inputs=[["sensor.outdoor_temperature", "weather.home.temperature"]],
     outputs=["sensor.house_load - sensor.air_conditioner"],
 )
 ```

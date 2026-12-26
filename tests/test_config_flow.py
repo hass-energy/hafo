@@ -57,9 +57,9 @@ async def test_create(hass: HomeAssistant) -> None:
     [
         ("historical_shift", {"history_days": 1}),
         ("typical_week", {"forecast_days": 2}),
-        ("regression", {"forecast_days": 2, "inputs": [{"equation": "sensor.ac / 2", "forecasts": []}]}),
-        ("similar_days", {"forecast_days": 2, "inputs": [{"equation": "sensor.ac / 2", "forecasts": []}]}),
-        ("boosted_trees", {"forecast_days": 2, "inputs": [{"equation": "sensor.ac / 2", "forecasts": []}]}),
+        ("regression", {"forecast_days": 2, "inputs": [["sensor.ac / 2"]]}),
+        ("similar_days", {"forecast_days": 2, "inputs": [["sensor.ac / 2"]]}),
+        ("boosted_trees", {"forecast_days": 2, "inputs": [["sensor.ac / 2"]]}),
     ],
 )
 async def test_each_type_has_its_own_settings(hass: HomeAssistant, kind: str, settings: dict[str, Any]) -> None:
@@ -90,17 +90,18 @@ async def test_outputs_that_cannot_be_forecast(hass: HomeAssistant, outputs: lis
     assert form["data_schema"]({}) == {"outputs": outputs, "history_days": 3, "advanced": ADVANCED}
 
 
-async def test_an_input_that_is_entered_twice(hass: HomeAssistant) -> None:
-    """It is kept once, with the forecasts of both."""
+async def test_blank_and_repeated_inputs(hass: HomeAssistant) -> None:
+    """They are left out."""
     hass.states.async_set("sensor.ac", "1", {"unit_of_measurement": "W", "forecast": [{"time": NOW, "value": 1}]})
     inputs = [
-        {"equation": "sensor.ac", "forecasts": ["sensor.ac", ""]},
-        {"equation": " "},
-        {"equation": "sensor.ac ", "forecasts": ["sensor.ac * 2", "sensor.ac"]},
+        ["sensor.ac", "", "sensor.ac * 2", "sensor.ac "],
+        [" "],
+        [],
+        ["sensor.ac"],
     ]
     created = await _create(hass, {"outputs": ["sensor.load"], "forecast_days": 1, "inputs": inputs}, "regression")
     await hass.async_block_till_done()
-    assert created["data"]["inputs"] == [{"equation": "sensor.ac", "forecasts": ["sensor.ac", "sensor.ac * 2"]}]
+    assert created["data"]["inputs"] == [["sensor.ac", "sensor.ac * 2"], ["sensor.ac"]]
 
 
 async def test_limits_that_cross(hass: HomeAssistant) -> None:
@@ -145,11 +146,15 @@ async def test_a_forecast_stays_within_its_limits(hass: HomeAssistant) -> None:
 @pytest.mark.parametrize(
     ("settings", "field", "problem"),
     [
-        ({"inputs": [{"equation": "sensor.new"}]}, "inputs", "The recorder has no hourly statistics for sensor.new."),
         (
-            {"inputs": [{"equation": "sensor.ac", "forecasts": ["weather.home.temperature"]}]},
+            {"inputs": [["sensor.new"]]},
             "inputs",
-            "weather.home.temperature has no hourly forecast that HAFO can read.",
+            "sensor.new has neither hourly statistics nor an hourly forecast that HAFO can read.",
+        ),
+        (
+            {"inputs": [["sensor.ac", "weather.home.temperature"]]},
+            "inputs",
+            "weather.home.temperature has neither hourly statistics nor an hourly forecast that HAFO can read.",
         ),
         (
             {"outputs": ["sensor.recent"]},

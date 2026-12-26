@@ -45,31 +45,22 @@ class EquationsSelector(Selector[EquationsSelectorConfig]):
 
 
 class InputsSelectorConfig(EquationsSelectorConfig):
-    """What the element offers, with other ``forecast_domains`` for what forecasts an input."""
+    """What the element offers, and the attributes that an entity has a forecast in."""
 
-    forecast_domains: list[str]
+    forecast_attributes: list[str]
 
 
 class InputsSelector(Selector[InputsSelectorConfig]):
-    """Write a list of equations, each with equations for what it is going to be."""
+    """Write a list of inputs, each a list of equations for the same thing."""
 
     selector_type = "hafo_inputs"
 
-    CONFIG_SCHEMA = vol.Schema({vol.Required("domains"): [str], vol.Required("forecast_domains"): [str]})
+    CONFIG_SCHEMA = vol.Schema({vol.Required("domains"): [str], vol.Required("forecast_attributes"): [str]})
 
     def __call__(self, data: object) -> list[Input]:
-        """Return the submitted inputs, which can still be wrong, without blank ones, and with repeated ones joined."""
-        submitted: list[Input] = vol.Schema(
-            [{vol.Required("equation"): str, vol.Optional("forecasts", default=list): [str]}]
-        )(data)
-        forecasts: dict[str, list[str]] = {}
-        for item in submitted:
-            forecasts.setdefault(item["equation"].strip(), []).extend(item["forecasts"])
-        return [
-            {"equation": equation, "forecasts": _without_blanks(found)}
-            for equation, found in forecasts.items()
-            if equation
-        ]
+        """Return the submitted inputs, which can still be wrong, without blank or repeated equations."""
+        submitted: list[list[str]] = vol.Schema([[str]])(data)
+        return [equations for item in submitted if (equations := _without_blanks(item))]
 
 
 def _without_blanks(equations: Iterable[str]) -> list[str]:

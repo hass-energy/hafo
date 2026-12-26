@@ -12,18 +12,21 @@ export interface EquationListProps {
   hass: SelectorHass | null;
   equations: string[];
   domains: string[];
-  label: string;
+  /** Return the name of the box at a position. */
+  labelOf: (position: number) => string;
   disabled: boolean;
   t: Translate;
   onEdit: (position: number, equation: string) => void;
   onRemove: (position: number) => void;
-  /** What goes below an equation, other than the empty one. */
-  below?: (position: number) => ComponentChildren;
+  /** Return what to say about an equation, besides its names. */
+  about?: (equation: string) => string;
+  /** What goes above the empty box. */
+  hint?: ComponentChildren;
 }
 
 /** Boxes for equations of entities, with an empty box below them that adds one. */
 export function EquationList(props: EquationListProps): JSX.Element {
-  const { hass, equations, domains, label, disabled, t, onEdit, onRemove, below } = props;
+  const { hass, equations, domains, labelOf, disabled, t, onEdit, onRemove, about, hint } = props;
   const list = useRef<HTMLUListElement>(null);
 
   const remove = (position: number): void => {
@@ -37,12 +40,13 @@ export function EquationList(props: EquationListProps): JSX.Element {
       {[...equations, ""].map((equation, position) => (
         // The equation changes as it is typed, and has nothing else to know it by
         <li key={position}>
+          {position === equations.length && hint}
           <div class="equation-row">
             <EquationBox
               hass={hass}
               value={equation}
               domains={domains}
-              label={`${label} ${position + 1}`}
+              label={labelOf(position)}
               disabled={disabled}
               t={t}
               onChange={(next) => onEdit(position, next)}
@@ -59,8 +63,7 @@ export function EquationList(props: EquationListProps): JSX.Element {
               </button>
             )}
           </div>
-          <div class="note">{withNames(hass, equation)}</div>
-          {position < equations.length && below?.(position)}
+          <div class="note">{[withNames(hass, equation), about?.(equation)].filter(Boolean).join(" · ")}</div>
         </li>
       ))}
     </ul>

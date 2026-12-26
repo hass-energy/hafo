@@ -16,7 +16,7 @@ export function EquationsField(context: FieldContext<EquationsSelectorConfig, st
         hass={hass}
         equations={equations}
         domains={config.domains}
-        label={label}
+        labelOf={(position) => `${label} ${position + 1}`}
         disabled={disabled}
         t={t}
         onEdit={(position, equation) => onChange(edited(equations, position, equation, isEmpty))}

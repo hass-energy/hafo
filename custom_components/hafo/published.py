@@ -91,13 +91,17 @@ FORMATS = (
 )
 
 
+# The attributes that can hold a forecast
+FORECAST_ATTRIBUTES = tuple(dict.fromkeys(name for form in FORMATS for name in form.attributes))
+
+
 async def async_get_forecasts(
     hass: HomeAssistant, entity_ids: Iterable[str], start: int, length: int
 ) -> dict[str, Series]:
     """Return the forecast of each entity that has one, over ``length`` hours from the epoch hour ``start``.
 
-    Each hour is the average over it, and is NaN where the forecast doesn't
-    cover all of it. A value that a weather entity forecasts goes by a name
+    Each hour is the average over the part of it that the forecast covers, and
+    NaN when that is none, as a forecast can start at any minute. A value that a weather entity forecasts goes by a name
     like ``weather.home.temperature``.
     """
     weather: dict[str, list[Any]] = {}
@@ -120,7 +124,9 @@ def _hourly(points: Points, start: int, length: int) -> Floats:
     """Return the average over each hour."""
     times, values = np.array(points, dtype=np.float64).T
     reads = (start + (np.arange(length * READS_PER_HOUR) + 0.5) / READS_PER_HOUR) * SECONDS_PER_HOUR
-    return np.interp(reads, times, values, left=np.nan, right=np.nan).reshape(length, READS_PER_HOUR).mean(axis=1)
+    found = np.interp(reads, times, values, left=np.nan, right=np.nan).reshape(length, READS_PER_HOUR)
+    covered = np.isfinite(found).sum(axis=1)
+    return np.divide(np.nansum(found, axis=1), covered, out=np.full(length, np.nan), where=covered > 0)
 
 
 def _published(state: State | None) -> tuple[Points, str | None]:
@@ -136,14 +142,15 @@ def _published(state: State | None) -> tuple[Points, str | None]:
             if form.zero_after is not None:
                 points = _with_zeros(points, form.zero_after)
             held = form.held or state.attributes.get(ATTR_INTERPOLATION_MODE) == INTERPOLATION_MODE_PREVIOUS
-            return _held(points) if held else points, form.unit or state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+            if held:
+                points = _held(points, form.zero_after)
+            return points, form.unit or state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
     return [], None
 
 
 def _with_zeros(points: Points, period: int) -> Points:
-    """Return points with a 0 after each that isn't followed by another within its period."""
-    following = [time for time, _ in points[1:]] + [np.inf]
-    gaps = [(time + period, 0.0) for (time, _), end in zip(points, following, strict=True) if end > time + period]
+    """Return points with a 0 after each whose period ends before the next begins."""
+    gaps = [(time + period, 0.0) for (time, _), (following, _) in pairwise(points) if following > time + period]
     return sorted(points + gaps, key=itemgetter(0))
 
 
@@ -205,12 +212,14 @@ def _as_number(value: object) -> float | None:
         return None
 
 
-def _held(points: Points) -> Points:
-    """Return points that hold each value until the next, and the last for as long as the one before it."""
+def _held(points: Points, period: float | None = None) -> Points:
+    """Return points that hold each value until the next, and the last for a period or as long as the one before it."""
     if not points:
         return []
     times = [time for time, _ in points]
-    times.append(times[-1] + (times[-1] - times[-2] if len(times) > 1 else SECONDS_PER_HOUR))
+    if period is None:
+        period = times[-1] - times[-2] if len(times) > 1 else SECONDS_PER_HOUR
+    times.append(times[-1] + period)
     return [
         (time, value) for (begin, end), (_, value) in zip(pairwise(times), points, strict=True) for time in (begin, end)
     ]

@@ -47,10 +47,9 @@ export const SELECTOR_STYLES = `
 .equation-row { display: flex; align-items: flex-start; gap: 4px; }
 .equation-row .combobox { flex: 1; min-width: 0; }
 .equations .note { padding: 4px 12px 0; }
-.nested {
-  display: flex; flex-direction: column; gap: 4px; margin: 8px 0 8px 12px; padding-left: 12px;
-  border-left: 2px solid var(--divider-color);
-}
+.inputs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.input { padding: 12px; border: 1px solid var(--divider-color); border-radius: 8px; }
+.input .hint { margin-bottom: 4px; }
 .remove {
   display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; padding: 0;
   border: none; border-radius: 50%; background: none; color: var(--secondary-text-color); cursor: pointer;

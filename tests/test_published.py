@@ -32,6 +32,7 @@ def _points(*values: float, every: float = 1, first: float = 0) -> list[dict[str
         pytest.param(_points(0, 1, 2, 3), [0.5, 1.5, 2.5], id="hourly"),
         pytest.param(_points(0, 2, 4, every=1.5), [2 / 3, 2, 10 / 3], id="other-interval"),
         pytest.param(_points(1, 1), [1, np.nan, np.nan], id="too-short"),
+        pytest.param(_points(4, 2, first=0.5), [3.5, 2.5, np.nan], id="parts-of-hours"),
         pytest.param(
             [*_points(1, 1), {"time": HOUR + timedelta(hours=2), "value": "?"}], [1, np.nan, np.nan], id="text"
         ),
@@ -122,7 +123,7 @@ def _by_time(*values: float, every: float, first: float = 0) -> dict[str, float]
                     for item in _items("period_start", "power_w", *[6] * 6, *[12] * 6, 24, every=1 / 12)
                 ]
             },
-            [9, np.nan],
+            [9, 24],
             "W",
             id="volcast",
         ),
@@ -150,8 +151,8 @@ async def test_periods_without_power_are_left_out(hass: HomeAssistant) -> None:
     """Volcast does so at night, when the last value doesn't go on."""
     hours = [*_items("period_start", "power_w", 12), *_items("period_start", "power_w", 24, first=2)]
     hass.states.async_set("sensor.a", "1", {"detailedForecast": hours})
-    found = await async_get_forecasts(hass, ["sensor.a"], START, 3)
-    np.testing.assert_allclose(found["sensor.a"].values, [1, 0, np.nan])
+    found = await async_get_forecasts(hass, ["sensor.a"], START, 4)
+    np.testing.assert_allclose(found["sensor.a"].values, [1, 0, 24, np.nan])
 
 
 async def test_only_entities_with_a_forecast_have_one(hass: HomeAssistant) -> None:

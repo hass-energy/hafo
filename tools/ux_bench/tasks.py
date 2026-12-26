@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from itertools import permutations
 from typing import Any
 
 from custom_components.hafo.const import CONF_ADVANCED, CONF_FORECAST_TYPE
@@ -24,13 +25,18 @@ class Task:
     """The settings of a forecast that is there from the start."""
 
 
+def _in_any_order(*equations: str) -> tuple[list[str], ...]:
+    """Return every order that equations can be in."""
+    return tuple(map(list, permutations(equations)))
+
+
 TASKS = {
     "house_load": Task(
         goal="Forecast how much power your house will use over the next 3 days, without your air conditioner's share."
         " How hot it is outside makes a difference to it, and your weather service knows how hot it is going to be.",
         settings={
             CONF_FORECAST_TYPE: WITH_INPUTS,
-            "inputs": [{"equation": "sensor.outdoor_temperature", "forecasts": ["weather.home.temperature"]}],
+            "inputs": [_in_any_order("sensor.outdoor_temperature", "weather.home.temperature")],
             "outputs": ["sensor.house_load - sensor.air_conditioner"],
             "forecast_days": 3,
         },
@@ -56,7 +62,10 @@ TASKS = {
         settings={
             CONF_FORECAST_TYPE: WITH_INPUTS,
             "inputs": [
-                {"equation": "sensor.outdoor_temperature", "forecasts": ([], ["weather.home.temperature"])},
+                (
+                    ["sensor.outdoor_temperature"],
+                    _in_any_order("sensor.outdoor_temperature", "weather.home.temperature"),
+                )
             ],
             "outputs": ["sensor.house_load"],
             "forecast_days": 7,
@@ -97,8 +106,6 @@ def _matches(wanted: Any, found: Any) -> bool:
         return any(_matches(item, found) for item in wanted)
     if isinstance(wanted, list) and isinstance(found, list):
         return len(wanted) == len(found) and all(map(_matches, wanted, found))
-    if isinstance(wanted, dict) and isinstance(found, dict):
-        return wanted.keys() == found.keys() and all(_matches(wanted[key], found[key]) for key in wanted)
     if isinstance(wanted, str) and isinstance(found, str):
         # Spaces don't matter in an equation
         return wanted.replace(" ", "") == found.replace(" ", "")
