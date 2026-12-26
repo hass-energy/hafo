@@ -31,13 +31,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: HafoConfigEntry) -> bool
     await coordinator.async_start()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(async_update_listener))
     return True
-
-
-async def async_update_listener(hass: HomeAssistant, entry: HafoConfigEntry) -> None:
-    """Reload a forecast whose settings or title changed."""
-    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: HafoConfigEntry) -> bool:

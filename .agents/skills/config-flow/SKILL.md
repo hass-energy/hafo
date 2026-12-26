@@ -26,6 +26,7 @@ Because the form has checked the settings, the rest of HAFO can assume that they
 
 - `entry.data` has what a forecast was created with, and `entry.options` what it was changed to. Read `{**entry.data, **entry.options}`.
 - Changing the shape of settings that a release has saved needs a higher `VERSION`, and a step in `async_migrate_entry()` that keeps the sensors and their entity IDs.
+- `OptionsFlowWithReload` starts a forecast again after a change, also one that couldn't start. Don't add an update listener, which only a forecast that did start has.
 - Settings that were only ever on `main` need no migration. Look at the last release to tell.
 
 ## Form elements

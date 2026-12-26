@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlowWithReload
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
@@ -180,8 +180,8 @@ class HafoConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 
-class HafoOptionsFlow(OptionsFlow):
-    """Handle options flow for Home Assistant Forecaster."""
+class HafoOptionsFlow(OptionsFlowWithReload):
+    """Handle options flow for Home Assistant Forecaster, and start the forecast again with what changed."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Change everything about a forecast."""
