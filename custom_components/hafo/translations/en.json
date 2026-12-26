@@ -60,18 +60,40 @@
   },
   "options": {
     "step": {
+      "forecaster": {
+        "title": "Forecaster",
+        "menu_option_descriptions": {
+          "boosted_trees": "Learns steps and combinations of the time and the inputs, with many small decision trees.",
+          "chronos_3": "Uses what a model from Amazon learned from many other series. Downloads 93 MB once.",
+          "historical_shift": "Repeats the past days as they were.",
+          "regression": "Learns the effect of the time and of each input, and adds them up.",
+          "similar_days": "Averages the past days that were most like the coming one.",
+          "typical_week": "Averages what usually happens at each hour, counting recent and like days most."
+        },
+        "menu_options": {
+          "boosted_trees": "Boosted trees",
+          "chronos_3": "Chronos-3",
+          "historical_shift": "Repeat past days",
+          "regression": "Regression",
+          "similar_days": "Similar days",
+          "typical_week": "Typical week"
+        }
+      },
       "init": {
         "title": "Configure Forecast Helper",
+        "menu_option_descriptions": { "forecaster": "{forecaster}" },
+        "menu_options": { "forecaster": "Forecaster", "settings": "Settings" }
+      },
+      "settings": {
+        "title": "{forecaster}",
         "data": {
           "forecast_days": "Forecast days",
-          "forecast_type": "Forecaster",
           "history_days": "History days",
           "inputs": "Inputs",
           "outputs": "Outputs"
         },
         "data_description": {
           "forecast_days": "How many days ahead to forecast.",
-          "forecast_type": "How to forecast. Chronos-3 is the most accurate for most sensors, and downloads 93 MB once. Changing it keeps the sensors, and every setting that the new one also has. Inputs are kept too, for when you go back to one that uses them. If the new one has other settings, you can choose them after you submit, before anything is saved.",
           "history_days": "How many of the past days to repeat. The forecast is just as many days long.",
           "inputs": "What helps to explain the outputs, such as the outdoor temperature. This can be left empty. Each input is one thing, with everything that knows about it: a sensor for what it was until now, and a weather entity or another sensor for what it is going to be. Without a forecast, it counts with what it usually is at each hour. Entities and equations work the same as for the outputs.",
           "outputs": "What to forecast. Type part of a name to find an entity, or write an equation of several with + - * / and parentheses, such as the house's load minus the air conditioner."
@@ -90,10 +112,7 @@
         }
       }
     },
-    "error": {
-      "equation": "{problem}",
-      "more_settings": "Nothing is saved yet, as this forecaster has other settings. Check them below, and submit again."
-    }
+    "error": { "equation": "{problem}" }
   },
   "exceptions": {
     "download_failed": { "message": "A file that this forecast needs could not be downloaded from {host}: {error}." },
@@ -123,16 +142,6 @@
       }
     },
     "equations": { "options": { "remove": "Remove {name}" } },
-    "forecast_type": {
-      "options": {
-        "boosted_trees": "Boosted trees",
-        "chronos_3": "Chronos-3",
-        "historical_shift": "Repeat past days",
-        "regression": "Regression",
-        "similar_days": "Similar days",
-        "typical_week": "Typical week"
-      }
-    },
     "inputs": {
       "options": {
         "add_any": "Add another source of this input, such as the forecast of another day (optional)",

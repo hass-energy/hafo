@@ -75,5 +75,6 @@ Use it when a change to the form could make it harder to understand.
 
 - It costs money and uses the account of whoever runs it, so ask first.
 - Run each task several times, before and after the change. One run says little.
-- Read the model's doubts even when it got there, as they point at the text to improve.
+- Read the model's doubts even when it got there, as they point at what to improve.
+- Improve the structure of the form, such as its steps, labels and defaults. Don't coach the model through it with more text.
 - The model reads the page as text, so it says nothing about how something looks. Look at that yourself.

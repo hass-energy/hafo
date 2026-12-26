@@ -39,6 +39,17 @@ async def _create(hass: HomeAssistant, values: dict[str, Any], kind: str = "hist
     return _shown(await hass.config_entries.flow.async_configure(form["flow_id"], values))
 
 
+async def _open_settings(hass: HomeAssistant, entry_id: str, kind: str | None = None) -> dict[str, Any]:
+    """Return the form that changes a forecast, after choosing another forecaster if there is one."""
+    options = hass.config_entries.options
+    step = _shown(await options.async_init(entry_id))
+    assert step["menu_options"] == ["settings", "forecaster"]
+    for choice in ("settings",) if kind is None else ("forecaster", kind):
+        step = _shown(await options.async_configure(step["flow_id"], {"next_step_id": choice}))
+    assert (step["type"], step["errors"]) == (FlowResultType.FORM, {})
+    return step
+
+
 async def test_create(hass: HomeAssistant) -> None:
     """Blank and repeated outputs are dropped, and the forecast is named after the rest."""
     created = await _create(hass, {"outputs": [" sensor.load ", "", EQUATION, "sensor.load"], "history_days": 3.0})
@@ -120,7 +131,7 @@ async def test_the_form_shows_what_a_limit_is(hass: HomeAssistant, lowest: str |
     """The element can't tell from the value alone, and takes 0 for one that was never set."""
     advanced = {"lowest": lowest, "highest": "auto"}
     entry = await async_setup_forecast(hass, ["sensor.load"], advanced=advanced)
-    form = _shown(await hass.config_entries.options.async_init(entry.entry_id))
+    form = await _open_settings(hass, entry.entry_id)
     shown = {str(marker): marker.default() for marker in form["data_schema"].schema}["advanced"]["lowest"]
     assert shown["active_choice"] == choice
     assert shown == {"auto": "auto", "none": "none", "number": 0, choice: lowest, "active_choice": choice}
@@ -139,7 +150,7 @@ async def test_a_forecast_stays_within_its_limits(hass: HomeAssistant) -> None:
         return state.attributes["forecast"]
 
     assert {point[key] for point in forecast() for key in ("value", "p10", "p50", "p90")} == {0}
-    form = _shown(await hass.config_entries.options.async_init(created["result"].entry_id))
+    form = await _open_settings(hass, created["result"].entry_id)
     await hass.config_entries.options.async_configure(form["flow_id"], {**values, "advanced": ADVANCED})
     await hass.async_block_till_done()
     assert {point["value"] for point in forecast()} == {-3}
@@ -198,9 +209,8 @@ async def test_the_same_forecast_twice(hass: HomeAssistant) -> None:
 async def test_change(hass: HomeAssistant) -> None:
     """Every setting can be changed, starting from the current ones."""
     entry = await async_setup_forecast(hass, ["sensor.load"])
-    form = _shown(await hass.config_entries.options.async_init(entry.entry_id))
+    form = await _open_settings(hass, entry.entry_id)
     assert form["data_schema"]({}) == {
-        "forecast_type": "historical_shift",
         "outputs": ["sensor.load"],
         "history_days": 7,
         "advanced": ADVANCED,
@@ -234,16 +244,13 @@ async def test_swapping_the_forecaster(hass: HomeAssistant) -> None:
     (sensor,) = er.async_entries_for_config_entry(registry, entry.entry_id)
     registry.async_update_entity(sensor.entity_id, new_entity_id="sensor.mine")
 
-    async def swap(kind: str, *more: str) -> dict[str, Any]:
-        """Swap the forecaster, and return what its sensor shows, or the form when that asks for more settings."""
-        form = _shown(await hass.config_entries.options.async_init(entry.entry_id))
-        form = _shown(await hass.config_entries.options.async_configure(form["flow_id"], {"forecast_type": kind}))
-        if more:
-            assert form["errors"] == {"forecast_type": "more_settings"}
-            assert set(form["data_schema"]({})) == {"forecast_type", *FORECASTERS[kind].setting_names()}
-            assert set(more) <= set(form["data_schema"]({}))
-            form = _shown(await hass.config_entries.options.async_configure(form["flow_id"], {}))
-        assert form["type"] is FlowResultType.CREATE_ENTRY
+    async def swap(kind: str) -> dict[str, Any]:
+        """Swap the forecaster without changing what the form shows, and return the attributes of its sensor."""
+        form = await _open_settings(hass, entry.entry_id, kind)
+        assert set(form["data_schema"]({})) == set(FORECASTERS[kind].setting_names())
+        assert entry.runtime_data.settings["forecast_type"] != kind
+        done = _shown(await hass.config_entries.options.async_configure(form["flow_id"], {}))
+        assert done["type"] is FlowResultType.CREATE_ENTRY
         await hass.async_block_till_done()
         assert [known.entity_id for known in er.async_entries_for_config_entry(registry, entry.entry_id)] == [
             "sensor.mine"
@@ -256,18 +263,30 @@ async def test_swapping_the_forecaster(hass: HomeAssistant) -> None:
 
     assert (await swap("boosted_trees"))["inputs"] == inputs
     assert "inputs" not in await swap("typical_week")
-    repeated = await swap("historical_shift", "history_days")
+    repeated = await swap("historical_shift")
     assert "forecast_days" not in repeated
     assert len(repeated["forecast"]) == 7 * 24
-    back = await swap("regression", "inputs", "forecast_days")
+    back = await swap("regression")
     assert (back["inputs"], back["forecast_days"]) == (inputs, 2)
+
+
+async def test_what_can_be_changed(hass: HomeAssistant) -> None:
+    """The first menu names the forecaster that there is, and the form the one that was chosen."""
+    entry = await async_setup_forecast(hass, ["sensor.load"])
+    options = hass.config_entries.options
+    menu = _shown(await options.async_init(entry.entry_id))
+    assert menu["description_placeholders"] == {"forecaster": "Repeat past days"}
+    forecasters = _shown(await options.async_configure(menu["flow_id"], {"next_step_id": "forecaster"}))
+    assert forecasters["menu_options"] == list(FORECASTERS)
+    form = _shown(await options.async_configure(menu["flow_id"], {"next_step_id": "typical_week"}))
+    assert form["description_placeholders"]["forecaster"] == "Typical week"
 
 
 async def test_a_swapped_forecast_twice(hass: HomeAssistant) -> None:
     """The settings that it only keeps don't make it another one."""
     entry = await async_setup_forecast(hass, ["sensor.load"], forecast_type="regression", forecast_days=2, inputs=[])
-    form = _shown(await hass.config_entries.options.async_init(entry.entry_id))
-    await hass.config_entries.options.async_configure(form["flow_id"], {"forecast_type": "typical_week"})
+    form = await _open_settings(hass, entry.entry_id, "typical_week")
+    await hass.config_entries.options.async_configure(form["flow_id"], {})
     await hass.async_block_till_done()
     again = await _create(hass, {"outputs": ["sensor.load"], "forecast_days": 2}, "typical_week")
     assert (again["type"], again["reason"]) == (FlowResultType.ABORT, "already_configured")
@@ -277,7 +296,7 @@ async def test_changing_a_forecast_that_could_not_start(hass: HomeAssistant) -> 
     """It starts at once, rather than when Home Assistant would have tried again."""
     entry = await async_setup_forecast(hass, ["sensor.new"])
     assert entry.state is ConfigEntryState.SETUP_RETRY
-    form = _shown(await hass.config_entries.options.async_init(entry.entry_id))
+    form = await _open_settings(hass, entry.entry_id)
     await hass.config_entries.options.async_configure(form["flow_id"], {"outputs": ["sensor.load"], "history_days": 7})
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
@@ -286,7 +305,7 @@ async def test_changing_a_forecast_that_could_not_start(hass: HomeAssistant) -> 
 async def test_the_former_settings_of_a_changed_forecast(hass: HomeAssistant) -> None:
     """They can be used again, and its current ones can't."""
     entry = await async_setup_forecast(hass, ["sensor.load"])
-    form = _shown(await hass.config_entries.options.async_init(entry.entry_id))
+    form = await _open_settings(hass, entry.entry_id)
     await hass.config_entries.options.async_configure(form["flow_id"], {"outputs": ["sensor.ac"], "history_days": 7})
     await hass.async_block_till_done()
 

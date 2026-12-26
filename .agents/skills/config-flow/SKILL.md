@@ -8,12 +8,19 @@ description: The setup and options form of a forecast helper — config_flow.py,
 ## The flow
 
 `HafoConfigFlow` starts with a menu of the forecasters, and goes on to one form for the settings of the chosen one.
-`HafoOptionsFlow` shows the same form to change a forecast, with a list of the forecasters at the top.
-When the one that is picked has settings that weren't in the form, it shows the form again with those before it saves.
+`HafoOptionsFlow` starts with a choice between the two: the same form for the current forecaster, or the same menu to change to another one.
 
 - `_schema()` builds the form of any forecaster from its class attributes, for both flows. Don't write a step for one forecaster.
 - A setting that several forecasters can have is a field in `_schema()`. One that only some have in the Advanced section is in `_advanced()`.
 - Settings that most people can leave alone go in the Advanced section, with a default that suits most sensors.
+
+## Let the structure explain
+
+The steps, the order of the fields, the labels and the defaults have to make the form clear, not text.
+
+- A field has a label that says what it is, and at most one short line below it. Many need none.
+- Explanations, examples and exceptions go in the documentation, which the help button of the form leads to.
+- When somebody gets lost, change the structure: split a step, rename a label, show a field where it is looked for. Don't add a sentence that explains it.
 
 ## Validation
 

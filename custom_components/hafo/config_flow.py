@@ -1,13 +1,14 @@
 """Config flow for Home Assistant Forecaster integration."""
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from functools import partial
 from typing import Any  # noqa: TID251 (Home Assistant's type of what a form submits)
 
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlowWithReload
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow, OptionsFlowWithReload
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
@@ -34,7 +35,7 @@ from .const import (
 from .coordinator import async_get_problems
 from .equation import with_names
 from .errors import ForecastError, Reason, async_describe
-from .forecasters import FORECASTERS, Forecaster, settings_in_use
+from .forecasters import FORECASTERS, settings_in_use
 from .forecasters.limits import Limits
 from .frontend import EquationsSelector, InputsSelector, async_register_frontend
 from .published import FORECAST_ATTRIBUTES
@@ -107,12 +108,16 @@ def _with_choices(advanced: Mapping[str, Any]) -> dict[str, Any]:
     return {**advanced, **limits}
 
 
-def _asks_for_more(forecaster: type[Forecaster], submitted: Mapping[str, Any]) -> bool:
-    """Return whether a forecaster has settings that weren't in the form that was submitted."""
-    advanced = submitted[CONF_ADVANCED]
-    return not (
-        submitted.keys() >= {*forecaster.setting_names()} and advanced.keys() >= {*forecaster.advanced_settings}
-    )
+def _add_forecaster_steps(flow: ConfigFlow | OptionsFlow, choose: Callable[..., Awaitable[ConfigFlowResult]]) -> None:
+    """Give a flow the step that a menu goes to for each forecaster."""
+    for forecast_type in FORECASTERS:
+        setattr(flow, f"async_step_{forecast_type}", partial(choose, forecast_type))
+
+
+async def _async_name(hass: HomeAssistant, forecast_type: str) -> str:
+    """Return what the menu calls a forecaster."""
+    words = await async_get_translations(hass, hass.config.language, "config", [DOMAIN])
+    return words[f"component.{DOMAIN}.config.step.user.menu_options.{forecast_type}"]
 
 
 def _limits_error(settings: Settings) -> ForecastError | None:
@@ -157,8 +162,7 @@ class HafoConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         """Initialize with a step for each type of forecast, which the menu goes to."""
         self._type = ""
-        for forecast_type in FORECASTERS:
-            setattr(self, f"async_step_{forecast_type}", partial(self._async_choose, forecast_type))
+        _add_forecaster_steps(self, self._async_choose)
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:  # noqa: ARG002
         """Choose how to forecast."""
@@ -195,33 +199,47 @@ class HafoConfigFlow(ConfigFlow, domain=DOMAIN):
 class HafoOptionsFlow(OptionsFlowWithReload):
     """Handle options flow for Home Assistant Forecaster, and start the forecast again with what changed."""
 
-    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Change everything about a forecast, and keep the inputs and days that its new forecaster doesn't have."""
+    def __init__(self) -> None:
+        """Initialize with a step for each forecaster, which the menu goes to."""
+        self._new_type: str | None = None
+        _add_forecaster_steps(self, self._async_choose)
+
+    @property
+    def _settings(self) -> dict[str, Any]:
+        """Return the current settings, with the forecaster that was chosen."""
+        settings = {**self.config_entry.data, **self.config_entry.options}
+        return {**settings, CONF_FORECAST_TYPE: self._new_type or settings[CONF_FORECAST_TYPE]}
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:  # noqa: ARG002
+        """Choose what to change."""
         await async_register_frontend(self.hass)
-        settings = {**self.config_entry.data, **self.config_entry.options, **(user_input or {})}
+        name = await _async_name(self.hass, self._settings[CONF_FORECAST_TYPE])
+        return self.async_show_menu(
+            step_id="init", menu_options=["settings", "forecaster"], description_placeholders={"forecaster": name}
+        )
+
+    async def async_step_forecaster(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:  # noqa: ARG002
+        """Choose how to forecast."""
+        return self.async_show_menu(step_id="forecaster", menu_options=list(FORECASTERS))
+
+    async def _async_choose(self, forecast_type: str, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Go on with the settings of a forecaster."""
+        self._new_type = forecast_type
+        return await self.async_step_settings()
+
+    async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Change the settings, and keep the inputs and days that a new forecaster doesn't have."""
+        settings = {**self._settings, **(user_input or {})}
         errors: dict[str, str] = {}
         placeholders = {"problem": ""}
         if user_input is not None:
-            forecaster = FORECASTERS[settings[CONF_FORECAST_TYPE]]
-            own = (*forecaster.advanced_settings, CONF_LOWEST, CONF_HIGHEST)
-            settings[CONF_ADVANCED] = {name: value for name, value in user_input[CONF_ADVANCED].items() if name in own}
-            if _asks_for_more(forecaster, user_input):
-                errors = {CONF_FORECAST_TYPE: "more_settings"}
-            else:
-                errors, placeholders = await _async_check(self.hass, Settings(**settings_in_use(settings)))
+            errors, placeholders = await _async_check(self.hass, Settings(**settings_in_use(settings)))
             if not errors:
                 return self.async_create_entry(data=settings)
-        forecast_type = selector.SelectSelector(
-            selector.SelectSelectorConfig(
-                options=list(FORECASTERS),
-                mode=selector.SelectSelectorMode.DROPDOWN,
-                translation_key=CONF_FORECAST_TYPE,
-            )
-        )
-        choice = {vol.Required(CONF_FORECAST_TYPE, default=settings[CONF_FORECAST_TYPE]): forecast_type}
+        name = await _async_name(self.hass, settings[CONF_FORECAST_TYPE])
         return self.async_show_form(
-            step_id="init",
-            data_schema=vol.Schema({**choice, **_schema(settings).schema}),
+            step_id="settings",
+            data_schema=_schema(settings),
             errors=errors,
-            description_placeholders=placeholders,
+            description_placeholders={**placeholders, "forecaster": name},
         )

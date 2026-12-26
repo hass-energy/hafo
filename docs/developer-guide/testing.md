@@ -135,7 +135,8 @@ Write a goal the way a user would say it, without the words of the form.
 
 The report says which goals were met, how many actions that took, and where the model wasn't sure.
 It goes in `.ux-bench/`, along with every page the model saw.
-Read the model's doubts even when it got there, as they point at the text to improve.
+Read the model's doubts even when it got there, as they point at what to improve.
+Improve the structure of the form rather than adding text that explains it.
 
 ## Coverage
 

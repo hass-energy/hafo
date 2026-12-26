@@ -24,6 +24,7 @@ _NAME: str = json.loads((_INTEGRATION / "manifest.json").read_text(encoding="utf
 _ENGLISH = json.loads((_INTEGRATION / "translations" / "en.json").read_text(encoding="utf-8"))
 _STEPS = _ENGLISH["config"]["step"]
 _FORM = _STEPS["settings"]
+_CHANGE = _ENGLISH["options"]["step"]["init"]["menu_options"]
 _ADVANCED = _FORM["sections"]["advanced"]
 _SOURCE = _ENGLISH["selector"]["inputs"]["options"]["source"]
 _LIMIT_CHOICES = _ENGLISH["selector"]["limit"]["choices"]
@@ -80,6 +81,7 @@ class Steps:
         self._open_forecast(name)
         self.capture.click(self._dialog.get_by_role("button", name="Settings"), "Open its settings")
         self.capture.click(self._dialog.get_by_text(f"{_NAME} options"), "Open the options")
+        self.capture.click(self._dialog.get_by_text(_CHANGE["settings"], exact=True).last, "Change the settings")
         self._button("Submit").wait_for()
         self.capture.shoot("Its current settings")
         self._fill_form(settings)
