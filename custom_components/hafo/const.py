@@ -27,6 +27,8 @@ DEFAULT_CONTEXT_DAYS: Final = 56
 
 # The entities that have the hourly statistics forecasts are made from
 EQUATION_DOMAINS: Final = ("sensor",)
+# The entities that can have a history or a forecast
+INPUT_DOMAINS: Final = ("sensor", "weather")
 
 # Attribute keys
 ATTR_FORECAST: Final = "forecast"

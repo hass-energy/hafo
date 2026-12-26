@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import chain
 import logging
 from typing import Any
 
@@ -19,9 +20,8 @@ from .const import CONF_FORECAST_TYPE, CONF_INPUTS, CONF_OUTPUTS, DOMAIN
 from .downloads import async_ensure_download, download_folder
 from .errors import ForecastError, Reason
 from .forecasters import FORECASTERS, QUANTILES, Forecaster, Problem
-from .forecasters.features import input_row
-from .history import Series, async_get_history
-from .published import published_forecast
+from .history import async_get_history, evaluate
+from .inputs import Input, async_get_rows, entities_used
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,19 +65,19 @@ async def async_get_problems(
     """Return the forecast to make of each output with its unit, and why the other outputs and inputs can't be used."""
     forecaster = create_forecaster(hass, settings)
     hours, current = forecaster.history_hours, epoch_hour(now)
-    outputs, inputs = settings[CONF_OUTPUTS], settings.get(CONF_INPUTS, [])
-    history = await async_get_history(hass, [*outputs, *inputs], current - hours, hours)
+    outputs: list[str] = settings[CONF_OUTPUTS]
+    inputs: list[Input] = settings.get(CONF_INPUTS, [])
+    used = entities_used([*outputs, *chain.from_iterable(inputs)])
+    history = await async_get_history(hass, used, current - hours, hours)
     calendar = Calendar.build(current - hours, hours + forecaster.horizon)
-    errors = {equation: found for equation, found in history.items() if isinstance(found, ForecastError)}
-    rows = [
-        input_row(found.values, published_forecast(hass, equation, current, forecaster.horizon), calendar)
-        for equation in inputs
-        if isinstance(found := history[equation], Series)
-    ]
+    rows, errors = await async_get_rows(hass, inputs, history, calendar, current)
     recent = forecaster.recent_days
     problems: dict[str, tuple[Problem, str | None]] = {}
     for output in outputs:
-        if not isinstance(found := history[output], Series):
+        try:
+            found = evaluate(output, history)
+        except ForecastError as error:
+            errors[output] = error
             continue
         problem = Problem(calendar, found.values, np.array(rows).reshape(len(rows), len(calendar)))
         known = np.count_nonzero(problem.known >= problem.origin - recent * HOURS_PER_DAY)

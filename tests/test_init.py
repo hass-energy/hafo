@@ -140,7 +140,7 @@ async def test_an_input_drives_the_forecast(recorded_hass: HomeAssistant) -> Non
         recorded_hass,
         ["sensor.load"],
         forecast_type="regression",
-        inputs=["sensor.outdoor", "sensor.gone"],
+        inputs=[["sensor.outdoor"], ["sensor.gone"]],
         forecast_days=2,
     )
 
@@ -156,7 +156,11 @@ async def test_an_input_that_loads_later(recorded_hass: HomeAssistant) -> None:
     await async_add_sensor(recorded_hass, "sensor.outdoor", warm, name="Outdoor", unit="°C", kind="temperature")
     recorded_hass.set_state(CoreState.starting)
     entry = await async_setup_forecast(
-        recorded_hass, ["sensor.load"], forecast_type="regression", inputs=["sensor.outdoor"], forecast_days=2
+        recorded_hass,
+        ["sensor.load"],
+        forecast_type="regression",
+        inputs=[["sensor.outdoor"]],
+        forecast_days=2,
     )
 
     points = [{"time": (NOW + timedelta(hours=hour)).isoformat(), "value": 25} for hour in (-1, 60)]

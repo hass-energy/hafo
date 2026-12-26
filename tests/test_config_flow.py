@@ -11,7 +11,7 @@ from custom_components.hafo.const import DOMAIN
 from custom_components.hafo.coordinator import create_forecaster
 from custom_components.hafo.forecasters import FORECASTERS
 
-from .recorder import ADVANCED, async_add_sensor, async_setup_forecast
+from .recorder import ADVANCED, NOW, async_add_sensor, async_setup_forecast
 
 EQUATION = "sensor.load - sensor.ac"
 
@@ -57,9 +57,9 @@ async def test_create(hass: HomeAssistant) -> None:
     [
         ("historical_shift", {"history_days": 1}),
         ("typical_week", {"forecast_days": 2}),
-        ("regression", {"forecast_days": 2, "inputs": ["sensor.ac / 2"]}),
-        ("similar_days", {"forecast_days": 2, "inputs": ["sensor.ac / 2"]}),
-        ("boosted_trees", {"forecast_days": 2, "inputs": ["sensor.ac / 2"]}),
+        ("regression", {"forecast_days": 2, "inputs": [["sensor.ac / 2"]]}),
+        ("similar_days", {"forecast_days": 2, "inputs": [["sensor.ac / 2"]]}),
+        ("boosted_trees", {"forecast_days": 2, "inputs": [["sensor.ac / 2"]]}),
     ],
 )
 async def test_each_type_has_its_own_settings(hass: HomeAssistant, kind: str, settings: dict[str, Any]) -> None:
@@ -88,6 +88,20 @@ async def test_outputs_that_cannot_be_forecast(hass: HomeAssistant, outputs: lis
     assert (form["type"], form["errors"]) == (FlowResultType.FORM, {"outputs": "equation"})
     assert form["description_placeholders"] == {"problem": problem}
     assert form["data_schema"]({}) == {"outputs": outputs, "history_days": 3, "advanced": ADVANCED}
+
+
+async def test_blank_and_repeated_inputs(hass: HomeAssistant) -> None:
+    """They are left out."""
+    hass.states.async_set("sensor.ac", "1", {"unit_of_measurement": "W", "forecast": [{"time": NOW, "value": 1}]})
+    inputs = [
+        ["sensor.ac", "", "sensor.ac * 2", "sensor.ac "],
+        [" "],
+        [],
+        ["sensor.ac"],
+    ]
+    created = await _create(hass, {"outputs": ["sensor.load"], "forecast_days": 1, "inputs": inputs}, "regression")
+    await hass.async_block_till_done()
+    assert created["data"]["inputs"] == [["sensor.ac", "sensor.ac * 2"], ["sensor.ac"]]
 
 
 async def test_limits_that_cross(hass: HomeAssistant) -> None:
@@ -132,7 +146,16 @@ async def test_a_forecast_stays_within_its_limits(hass: HomeAssistant) -> None:
 @pytest.mark.parametrize(
     ("settings", "field", "problem"),
     [
-        ({"inputs": ["sensor.new"]}, "inputs", "The recorder has no hourly statistics for sensor.new."),
+        (
+            {"inputs": [["sensor.new"]]},
+            "inputs",
+            "sensor.new has neither hourly statistics nor an hourly forecast that HAFO can read.",
+        ),
+        (
+            {"inputs": [["sensor.ac", "weather.home.temperature"]]},
+            "inputs",
+            "weather.home.temperature has neither hourly statistics nor an hourly forecast that HAFO can read.",
+        ),
         (
             {"outputs": ["sensor.recent"]},
             "outputs",

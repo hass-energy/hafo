@@ -1,7 +1,7 @@
 {
   "domain": "hafo",
   "name": "HAFO Forecast",
-  "after_dependencies": ["frontend", "http"],
+  "after_dependencies": ["frontend", "http", "weather"],
   "codeowners": ["@TrentHouliston"],
   "config_flow": true,
   "dependencies": ["recorder"],

@@ -10,5 +10,17 @@
     "options": {
       "remove": "Remove {name}"
     }
+  },
+  "inputs": {
+    "options": {
+      "add_any": "Add another source of this input, such as the forecast of another day (optional)",
+      "add_forecast": "Add a forecast of this input, such as from a weather entity (optional)",
+      "add_history": "Add a sensor that has measured this input until now",
+      "both": "has history and a forecast",
+      "forecast": "has a forecast",
+      "history": "has history",
+      "neither": "has no history or forecast that HAFO can use",
+      "source": "{name}, source {number}"
+    }
   }
 }

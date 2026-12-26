@@ -1,7 +1,7 @@
-import { describeEntity } from "./search";
+import { describeEntity, isKnown } from "./search";
 import type { SelectorHass } from "./types";
 
-const ENTITY = /[a-z][a-z0-9_]*\.[a-z0-9_]+/g;
+const ENTITY = /weather\.[a-z0-9_]+\.[a-z_]+|[a-z][a-z0-9_]*\.[a-z0-9_]+/g;
 const SYMBOLS = /[-+*/()]/;
 const NUMBER = /^[\d.]+$/;
 
@@ -30,13 +30,18 @@ export function termAt(equation: string, position: number): Term {
 
 /** Return whether a term is still being searched for, as a number and the ID of an entity there is are not. */
 export function isSearch(hass: SelectorHass | null, term: Term): boolean {
-  return term.text !== "" && !NUMBER.test(term.text) && !(term.text in (hass?.states ?? {}));
+  return term.text !== "" && !NUMBER.test(term.text) && !isKnown(hass, term.text);
+}
+
+/** Return the IDs of the entities in an equation. */
+export function entitiesIn(equation: string): string[] {
+  return equation.match(ENTITY) ?? [];
 }
 
 /** Return an equation as it is read: with names in place of entity IDs, and typographic symbols. */
 export function withNames(hass: SelectorHass | null, equation: string): string {
   // Names can hold the same symbols, so only the text between the entities is changed
-  const entities = equation.match(ENTITY) ?? [];
+  const entities = entitiesIn(equation);
   return equation
     .split(ENTITY)
     .map((between, index) => {

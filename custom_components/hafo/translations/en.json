@@ -34,7 +34,7 @@
         "data_description": {
           "forecast_days": "How many days ahead to forecast.",
           "history_days": "How many of the past days to repeat. The forecast is just as many days long.",
-          "inputs": "What helps to explain the outputs, such as the outdoor temperature. This can be left empty. Entities and equations work the same as for the outputs. One with a forecast attribute counts with its forecast, and others with what they usually do at each hour.",
+          "inputs": "What helps to explain the outputs, such as the outdoor temperature. This can be left empty. Each input is one thing, with everything that knows about it: a sensor for what it was until now, and a weather entity or another sensor for what it is going to be. Without a forecast, it counts with what it usually is at each hour. Entities and equations work the same as for the outputs.",
           "outputs": "What to forecast. Type part of a name to find an entity, or write an equation of several with + - * / and parentheses, such as the house's load minus the air conditioner."
         },
         "sections": {
@@ -71,7 +71,7 @@
         "data_description": {
           "forecast_days": "How many days ahead to forecast.",
           "history_days": "How many of the past days to repeat. The forecast is just as many days long.",
-          "inputs": "What helps to explain the outputs, such as the outdoor temperature. This can be left empty. Entities and equations work the same as for the outputs. One with a forecast attribute counts with its forecast, and others with what they usually do at each hour.",
+          "inputs": "What helps to explain the outputs, such as the outdoor temperature. This can be left empty. Each input is one thing, with everything that knows about it: a sensor for what it was until now, and a weather entity or another sensor for what it is going to be. Without a forecast, it counts with what it usually is at each hour. Entities and equations work the same as for the outputs.",
           "outputs": "What to forecast. Type part of a name to find an entity, or write an equation of several with + - * / and parentheses, such as the house's load minus the air conditioner."
         },
         "sections": {
@@ -97,10 +97,14 @@
     "equation_too_deep": { "message": "The equation has too many parentheses inside one another." },
     "equation_unexpected": { "message": "“{text}” is out of place in the equation." },
     "equation_unfinished": { "message": "The equation isn't finished." },
-    "incompatible_units": { "message": "The equation combines {first} with {second}, which don't go together." },
+    "incompatible_units": { "message": "{first} and {second} don't go together." },
+    "input_without_history": {
+      "message": "HAFO also has to know what {entity} was until now. Add a sensor that has measured the same thing to this input."
+    },
     "limits_crossed": { "message": "The lowest value has to be below the highest." },
     "no_history": { "message": "The recorder has no hourly statistics for {entity}." },
     "no_outputs": { "message": "Add at least one output." },
+    "nothing_known": { "message": "{entity} has neither hourly statistics nor an hourly forecast that HAFO can read." },
     "too_little_history": {
       "message": "{entity} has {known} days of hourly statistics in the last {recent} days, and this needs {needed}."
     }
@@ -114,6 +118,18 @@
       }
     },
     "equations": { "options": { "remove": "Remove {name}" } },
+    "inputs": {
+      "options": {
+        "add_any": "Add another source of this input, such as the forecast of another day (optional)",
+        "add_forecast": "Add a forecast of this input, such as from a weather entity (optional)",
+        "add_history": "Add a sensor that has measured this input until now",
+        "both": "has history and a forecast",
+        "forecast": "has a forecast",
+        "history": "has history",
+        "neither": "has no history or forecast that HAFO can use",
+        "source": "{name}, source {number}"
+      }
+    },
     "limit": { "choices": { "auto": "Automatic", "none": "None", "number": "Number" } }
   }
 }

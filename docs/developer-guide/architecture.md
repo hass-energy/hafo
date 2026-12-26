@@ -22,9 +22,9 @@ Uses Home Assistant's helper pattern for entity creation.
 
 ### Form elements (`frontend.py`, `frontend/hafo-selectors/`)
 
-`EquationsSelector` is a list of equations of entities, which any field that needs one can use.
-Home Assistant shows it with an element that HAFO brings along.
-Its source is in `frontend/hafo-selectors/`, and is built into `custom_components/hafo/www/`.
+`EquationsSelector` is a list of equations of entities, and `InputsSelector` a list of inputs, each with the equations that tell its history or its forecast.
+Home Assistant shows them with elements that HAFO brings along.
+Their source is in `frontend/hafo-selectors/`, and is built into `custom_components/hafo/www/`.
 
 ### History (`equation.py`, `history.py`, `stuck.py`)
 
@@ -33,7 +33,11 @@ Its source is in `frontend/hafo-selectors/`, and is built into `custom_component
 
 ### Published forecasts (`published.py`)
 
-Reads the `forecast` attribute of entities, as the future values of inputs.
+Reads the forecasts of weather entities, and those in the `forecast` attribute of other entities.
+
+### Inputs (`inputs.py`)
+
+Puts the history and the forecast of each input together, and fills in the hours that have neither.
 
 ### Downloads (`downloads.py`)
 
