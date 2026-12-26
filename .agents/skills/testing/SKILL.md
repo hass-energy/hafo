@@ -13,7 +13,8 @@ description: Test standards for HAFO — the tests/ directory, the recorded_hass
 - `tests/guides/` runs the walkthroughs, and `tools/ux_bench/` the usability benchmark.
 - `frontend/hafo-selectors/src/*.test.tsx` test the form's elements, with vitest.
 
-Every Python test has 5 seconds.
+Every Python test has 5 seconds, and fails on a warning.
+Fix what causes the warning. Only ignore one that comes from Home Assistant itself, in `pyproject.toml`.
 
 ## Addressing uncovered lines
 

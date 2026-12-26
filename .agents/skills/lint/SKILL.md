@@ -39,7 +39,7 @@ Everything that still fails needs a real change:
 - **Ruff lint**: restructure the code so that the rule is satisfied naturally.
     `# noqa` is a last resort and carries a reason in parentheses; see the `python` skill.
 - **Pyright**: it is strict. Fix the types rather than ignoring the error.
-- **Tests**: every test has 5 seconds, so a hang shows up as a timeout.
+- **Tests**: every test has 5 seconds, so a hang shows up as a timeout. A warning fails one too.
 - **Bundle**: the check has built it again already, so commit it.
 - **Docs build**: a broken link or `#anchor` fails it, with the file and line.
 - **Version consistency**: `pyproject.toml` and `manifest.json` must have the same version, and `homeassistant>=X` in `pyproject.toml` must equal `homeassistant` in `hacs.json`.

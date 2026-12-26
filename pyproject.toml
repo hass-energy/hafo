@@ -137,8 +137,14 @@ asyncio_mode = "auto"
 addopts = [
     "--strict-markers",
     "--strict-config",
-    "--disable-warnings",
     "-m not guide",
+]
+filterwarnings = [
+    "error",
+    # From Home Assistant's own web server
+    "ignore::aiohttp.web_exceptions.NotAppKeyWarning",
+    # It doesn't close a file when the browser leaves the page while it is being opened
+    "ignore:unclosed file .*(hass_frontend|hafo/www)/:ResourceWarning",
 ]
 markers = ["guide: runs a walkthrough in a browser, which takes longer"]
 
