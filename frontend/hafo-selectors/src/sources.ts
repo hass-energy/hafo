@@ -12,12 +12,14 @@ export interface Knowledge {
 
 /** The values of an input in the hours around now, null where they are unknown. */
 export interface InputPreview {
+  /** The equations it was made from. */
+  input: Input;
   /** When the first hour starts, in seconds since the epoch. */
   start: number;
   past: (number | null)[];
   ahead: (number | null)[];
-  /** The position of the equation that forecasts each hour ahead, or null where the input follows its usual pattern. */
-  sources: (number | null)[];
+  /** The equation that forecasts each hour ahead, or null where the input follows its usual pattern. */
+  sources: (string | null)[];
   unit: string | null;
 }
 
@@ -42,7 +44,8 @@ export function useStatistics(hass: SelectorHass | null): ReadonlySet<string> | 
 /**
  * Return what is known of an input, null when nothing can be shown, or undefined until the first answer.
  *
- * What was shown stays until the next answer, so a graph of it doesn't come and go.
+ * What was shown stays until the next answer, so a graph of it doesn't come and go. It doesn't when it was of another
+ * input, which can take the place of one that is removed.
  */
 export function useInputPreview(
   hass: SelectorHass | null,
@@ -63,14 +66,15 @@ export function useInputPreview(
     };
     hass
       ?.callWS({ type: "hafo/preview_input", input })
-      .then((found) => show(found as InputPreview | null))
+      .then((found) => show(found === null ? null : { ...(found as Omit<InputPreview, "input">), input }))
       .catch(() => show(null));
     return () => {
       isCurrent = false;
     };
     // Home Assistant replaces hass on every state change, and the values only change each hour
   }, [isWanted, JSON.stringify(input)]);
-  return preview;
+  const isOfAnother = preview != null && !preview.input.some((equation) => equation !== "" && input.includes(equation));
+  return isOfAnother ? undefined : preview;
 }
 
 function hasForecast(hass: SelectorHass, id: string, attributes: string[]): boolean {

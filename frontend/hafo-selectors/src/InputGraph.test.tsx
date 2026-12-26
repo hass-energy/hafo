@@ -14,11 +14,11 @@ const SENSOR = "sensor.temperature";
 const WEATHER = "weather.home.temperature";
 /** A Monday, at 22:00 where the home is. */
 const START = Date.UTC(2026, 5, 15, 12) / 1000;
-const PREVIEW: InputPreview = {
+const PREVIEW: Omit<InputPreview, "input"> = {
   start: START,
   past: [10, 20],
   ahead: [30, 20, 20, null],
-  sources: [1, 1, null, null],
+  sources: [WEATHER, WEATHER, null, null],
   unit: "°C",
 };
 
@@ -30,7 +30,7 @@ async function show(value: Input[], answer: () => Promise<unknown>): Promise<Mou
   const asked: unknown[] = [];
   const callWS = (message: Record<string, unknown>): Promise<unknown> => {
     if (message["type"] !== "hafo/preview_input") {
-      return Promise.resolve([{ statistic_id: SENSOR }]);
+      return Promise.resolve([SENSOR, "sensor.humidity"].map((id) => ({ statistic_id: id })));
     }
     asked.push(message["input"]);
     return answer();
@@ -97,6 +97,50 @@ describe("the graph of an input", () => {
     );
     expect(get(field.root, ".plot path").getAttribute("d")).toBe("M0.5 0.5L1.5 0.5");
     expect(texts(field, ".scale span")).toEqual(["5 °C"]);
+  });
+
+  it("keeps every digit of a whole number, such as an air pressure", async () => {
+    const field = await show([[SENSOR]], () =>
+      Promise.resolve({
+        ...PREVIEW,
+        past: [1013.2, -1008.4],
+        ahead: [0.1234, 21.37],
+        sources: [null, null],
+        unit: null,
+      })
+    );
+    expect(texts(field, ".scale span")).toEqual(["1,013", "-1,008"]);
+    pointAt(field, 0.6);
+    expect(texts(field, ".legend b")).toEqual(["0.123"]);
+    pointAt(field, 0.9);
+    expect(texts(field, ".legend b")).toEqual(["21.4"]);
+  });
+
+  it("stays while a source is added, which says how much it is used once that is known", async () => {
+    let answers = 0;
+    const field = await show([[SENSOR, WEATHER]], () =>
+      answers++ ? new Promise(() => undefined) : Promise.resolve(PREVIEW)
+    );
+    type(get<HTMLInputElement>(field.root, "input[aria-label='Label 1, source 3']"), "sensor.solar");
+    await wait();
+    expect(texts(field, ".plot path")).toHaveLength(3);
+    expect(texts(field, ".note:not(.hint)").filter(Boolean)).toEqual([
+      "Outdoor temperature · has history",
+      "Home temperature · has a forecast, used for 2 of the next 4 hours",
+      "Solar · has a forecast",
+    ]);
+  });
+
+  it("isn't that of an input that was removed", async () => {
+    let answers = 0;
+    const field = await show([[SENSOR], ["sensor.humidity"]], () =>
+      answers++ ? new Promise(() => undefined) : Promise.resolve(PREVIEW)
+    );
+    expect(texts(field, ".plot path")).toHaveLength(3);
+    act(() => get(field.root, "[aria-label='Remove Outdoor temperature']").click());
+    await wait();
+    expect(texts(field, ".plot")).toHaveLength(1);
+    expect(texts(field, ".plot path")).toEqual([]);
   });
 
   it("keeps its place until there is an answer, and goes when there is nothing to show", async () => {

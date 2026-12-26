@@ -51,14 +51,14 @@ function InputCard({ context, name, input, statistics, onChange, onRemove }: Inp
   );
 
   const about = (equation: string): string => {
-    const position = input.indexOf(equation);
-    const knowledge = found[position];
+    const knowledge = found[input.indexOf(equation)];
     if (!knowledge) {
       return "";
     }
-    const hours = preview?.sources.filter((source) => source === position).length ?? 0;
+    const hours = preview?.sources.filter((source) => source === equation).length ?? 0;
+    // An answer from before this was added doesn't tell
     const used =
-      preview && (knowledge.forecast || hours > 0)
+      preview && preview.input.includes(equation) && (knowledge.forecast || hours > 0)
         ? t("inputs.options.used", { hours: String(hours), total: String(preview.sources.length) })
         : "";
     return [t(describe(knowledge)), used].filter(Boolean).join(", ");
@@ -86,7 +86,7 @@ function InputCard({ context, name, input, statistics, onChange, onRemove }: Inp
         hint={input.length > 0 && <div class="note hint">{t(missing(known))}</div>}
       />
       {known.some(({ history }) => history) && preview !== null && (
-        <InputGraph hass={hass} name={name} input={input} preview={preview} t={t} />
+        <InputGraph hass={hass} name={name} preview={preview} t={t} />
       )}
     </li>
   );

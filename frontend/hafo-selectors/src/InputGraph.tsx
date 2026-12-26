@@ -4,7 +4,7 @@ import type { JSX } from "preact";
 import { withNames } from "./equation";
 import type { Translate } from "./i18n";
 import type { InputPreview } from "./sources";
-import type { Input, SelectorHass } from "./types";
+import type { SelectorHass } from "./types";
 
 const KINDS = ["measured", "predicted", "usual"] as const;
 /** Where an hour is from: the recorder, a forecast, or the usual pattern. */
@@ -14,8 +14,8 @@ interface Hour {
   time: Date;
   value: number | null;
   kind: Kind;
-  /** The position of the equation that forecasts the hour. */
-  source: number | null;
+  /** The equation that forecasts the hour. */
+  source: string | null;
 }
 
 function hoursOf({ start, past, ahead, sources }: InputPreview): Hour[] {
@@ -52,14 +52,13 @@ function lineOf(hours: Hour[], kind: Kind, heightOf: (value: number) => number):
 interface InputGraphProps {
   hass: SelectorHass | null;
   name: string;
-  input: Input;
   /** What to show, or undefined while it is not there yet. */
   preview: InputPreview | undefined;
   t: Translate;
 }
 
 /** The values of an input over the last days and the next ones, where pointing at an hour tells what it is from. */
-export function InputGraph({ hass, name, input, preview, t }: InputGraphProps): JSX.Element {
+export function InputGraph({ hass, name, preview, t }: InputGraphProps): JSX.Element {
   const [pointed, setPointed] = useState<number | null>(null);
   const language = hass?.language;
   const timeZone = hass?.config?.time_zone;
@@ -83,8 +82,11 @@ export function InputGraph({ hass, name, input, preview, t }: InputGraphProps): 
   }, [preview, language, timeZone]);
 
   const { hours, heightOf, scale, lines, midnights, dayName, timeName } = graph;
-  const number = new Intl.NumberFormat(language, { maximumSignificantDigits: 3 });
-  const written = (value: number): string => [number.format(value), preview?.unit].filter(Boolean).join(" ");
+  const written = (value: number): string => {
+    // Three digits are enough, but a whole number keeps all of its own
+    const digits = Math.abs(value) < 100 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 0 };
+    return [new Intl.NumberFormat(language, digits).format(value), preview?.unit].filter(Boolean).join(" ");
+  };
   const across = (index: number): string => `${(index / hours.length) * 100}%`;
   const hour = pointed === null ? undefined : hours[pointed];
   const height = hour?.value == null ? null : heightOf(hour.value);
@@ -147,7 +149,7 @@ export function InputGraph({ hass, name, input, preview, t }: InputGraphProps): 
             <i class={hour.kind} />
             <b>{hour.value === null ? "?" : written(hour.value)}</b> {timeName.format(hour.time)}
             {" · "}
-            {hour.source === null ? t(`inputs.options.${hour.kind}`) : withNames(hass, input[hour.source] ?? "")}
+            {hour.source === null ? t(`inputs.options.${hour.kind}`) : withNames(hass, hour.source)}
           </span>
         )}
       </div>

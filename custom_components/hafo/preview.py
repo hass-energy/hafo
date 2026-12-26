@@ -34,7 +34,7 @@ async def async_preview_input(hass: HomeAssistant, equations: Input) -> dict[str
         "start": (now - PAST_HOURS) * SECONDS_PER_HOUR,
         "past": _as_json(known.past[-PAST_HOURS:]),
         "ahead": _as_json(known.row[HISTORY_HOURS:]),
-        "sources": [None if source is None else equations.index(source) for source in known.sources],
+        "sources": list(known.sources),
         "unit": known.unit,
     }
 

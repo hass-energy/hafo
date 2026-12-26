@@ -32,7 +32,7 @@ async def test_what_is_known_of_an_input(recorded_hass: HomeAssistant, hass_ws_c
         "start": (START - 48) * 3600,
         "past": [5] * 47 + [None],
         "ahead": [7] * 2 + [5] * 166,
-        "sources": [1] * 2 + [None] * 166,
+        "sources": ["sensor.later"] * 2 + [None] * 166,
         "unit": "kW",
     }
 
