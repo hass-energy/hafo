@@ -208,7 +208,7 @@ GATES: Final[tuple[Gate, ...]] = (
     Gate(
         name="test",
         summary="Tests",
-        check=command("uv", "run", "pytest", "-q", "--no-header"),
+        check=command("uv", "run", "pytest", "-n", "auto", "-q", "--no-header"),
         fast=True,
     ),
     Gate(

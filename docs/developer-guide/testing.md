@@ -20,10 +20,10 @@ Add a new one there and in `.github/workflows/ci.yml`; a test fails when only on
 
 ## Running Tests
 
-Run all tests:
+Run all tests, on every core of the computer:
 
 ```bash
-uv run pytest
+uv run pytest -n auto
 ```
 
 Run with coverage:
