@@ -12,12 +12,12 @@ from .equation import EquationSyntaxError, entities_in
 from .errors import ForecastError, Reason
 from .forecasters.features import input_row
 from .history import Series, evaluate, in_unit
-from .published import async_get_forecasts
+from .published import async_get_forecasts, hourly_averages
 
 type Input = list[str]
 """Equations for the same thing, as in the settings. Each tells what it was, what it is going to be, or both.
 
-Where several know the same hour, the first of them counts.
+Where several know the same time, the first of them counts.
 """
 
 
@@ -56,7 +56,9 @@ async def async_get_rows(
             continue
         unit = next(iter(past.values())).unit
         was, not_past = _join(past, unit)
-        will_be, not_future = _join(future, unit)
+        # Averaged last, so that forecasts which each cover a part of an hour share it
+        reads, not_future = _join(future, unit)
+        will_be = hourly_averages(reads)
         # A sensor of energy can publish a forecast of power, and then only one of the two is of this input
         useful = (past.keys() - not_past.keys()) | (future.keys() - not_future.keys())
         misfits = {**not_past, **not_future}
@@ -85,14 +87,16 @@ def _look_up(equation: str, *places: tuple[Mapping[str, Series], dict[str, Serie
 
 
 def _join(found: Mapping[str, Series], unit: str | None) -> tuple[Floats, dict[str, ForecastError]]:
-    """Return the first known value of each hour in a unit, and why some equations have none in it."""
-    values: Floats = np.array(np.nan)
+    """Return the first known value at each time in a unit, and why some equations have none in it."""
+    values: Floats = np.array([])
     errors: dict[str, ForecastError] = {}
     for equation, series in found.items():
         try:
-            values = np.where(np.isfinite(values), values, in_unit(series, unit))
+            others = in_unit(series, unit)
         except ForecastError as error:
             errors[equation] = error
+        else:
+            values = np.where(np.isfinite(values), values, others) if values.size else others
     return values, errors
 
 
@@ -110,6 +114,6 @@ def _with_own_forecasts(
         future = np.full(len(calendar) - len(known.values), np.nan)
         if entity_id in forecasts:
             with suppress(ForecastError):
-                future = in_unit(forecasts[entity_id], known.unit)
+                future = hourly_averages(in_unit(forecasts[entity_id], known.unit))
         rows[entity_id] = Series(input_row(known.values, future, calendar), known.unit)
     return evaluate(equation, rows)

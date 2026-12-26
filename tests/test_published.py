@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from custom_components.hafo.calendar import epoch_hour
-from custom_components.hafo.published import async_get_forecasts
+from custom_components.hafo.published import async_get_forecasts, hourly_averages
 from tools.weather import async_add_weather
 
 from .recorder import NOW
@@ -47,7 +47,7 @@ async def test_hourly_averages(hass: HomeAssistant, forecast: object, expected: 
     """Points are joined by lines, and hours they don't cover are unknown."""
     hass.states.async_set("sensor.a", "1", {"forecast": forecast})
     found = await async_get_forecasts(hass, ["sensor.a"], START, 3)
-    np.testing.assert_allclose(found["sensor.a"].values, expected)
+    np.testing.assert_allclose(hourly_averages(found["sensor.a"].values), expected)
 
 
 @pytest.mark.parametrize(
@@ -62,7 +62,7 @@ async def test_values_that_hold(hass: HomeAssistant, forecast: object, expected:
     """The forecasts of hafo itself are averages of the hour each starts, so none is moved into the hour before."""
     hass.states.async_set("sensor.a", "1", {"forecast": forecast, "interpolation_mode": "previous"})
     found = await async_get_forecasts(hass, ["sensor.a"], START, 3)
-    np.testing.assert_allclose(found["sensor.a"].values, expected)
+    np.testing.assert_allclose(hourly_averages(found["sensor.a"].values), expected)
 
 
 @pytest.mark.parametrize("forecast", [[], "sunny", [{"time": "later", "value": 9}]])
@@ -77,9 +77,9 @@ async def test_only_entities_with_a_forecast_have_one(hass: HomeAssistant) -> No
     hass.states.async_set("sensor.a", "1", {"forecast": _points(3, 3), "unit_of_measurement": "kW"})
     hass.states.async_set("sensor.b", "1", {"unit_of_measurement": "W"})
     found = await async_get_forecasts(hass, ["sensor.a", "sensor.b", "sensor.gone"], START, 1)
-    assert {entity_id: (series.values.tolist(), series.unit) for entity_id, series in found.items()} == {
-        "sensor.a": ([3], "kW")
-    }
+    assert {
+        entity_id: (hourly_averages(series.values).tolist(), series.unit) for entity_id, series in found.items()
+    } == {"sensor.a": ([3], "kW")}
 
 
 @pytest.mark.parametrize(
@@ -109,7 +109,7 @@ async def test_what_a_weather_entity_forecasts(
         ],
     )
     found = await async_get_forecasts(hass, [f"weather.home.{value}"], START, 3)
-    np.testing.assert_allclose(found[f"weather.home.{value}"].values, expected)
+    np.testing.assert_allclose(hourly_averages(found[f"weather.home.{value}"].values), expected)
     assert found[f"weather.home.{value}"].unit == unit
 
 

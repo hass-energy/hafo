@@ -1,5 +1,6 @@
 """Tests for bringing inputs together over the past and the hours to forecast."""
 
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -27,14 +28,15 @@ HISTORY = {
 def published(hass: HomeAssistant) -> None:
     """Give two of the sensors a forecast, and others with one for a part of the time."""
 
-    def publish(name: str, first: int, value: float, unit: str) -> None:
-        points = [{"time": hour_time(START + first + hour), "value": value} for hour in range(2)]
+    def publish(name: str, first: float, value: float, unit: str) -> None:
+        points = [{"time": hour_time(START) + timedelta(hours=first + hour), "value": value} for hour in range(2)]
         attributes: dict[str, Any] = {"forecast": points, "unit_of_measurement": unit}
         hass.states.async_set(name, "1", {**attributes, "interpolation_mode": "previous"})
 
     publish("sensor.rising", 0, 1000, "W")
     publish("sensor.today", 0, 7, "kW")
     publish("sensor.tomorrow", 1, 8000, "W")
+    publish("sensor.half_past", 1.5, 4, "kW")
     publish("sensor.outdoor", 0, 20, "°C")
     publish("sensor.energy", 0, 9, "kW")
 
@@ -56,6 +58,8 @@ async def _row(hass: HomeAssistant, *equations: str) -> tuple[Floats | None, dic
         pytest.param(["sensor.flat", "sensor.energy"], [9, 9, 5, 5], id="another-with-history-of-something-else"),
         pytest.param(["sensor.today", "sensor.flat"], [7, 7, 5, 5], id="in-any-order"),
         pytest.param(["sensor.flat", "sensor.today", "sensor.tomorrow"], [7, 7, 8, 5], id="fills-in"),
+        pytest.param(["sensor.flat", "sensor.half_past", "sensor.tomorrow"], [5, 6, 4, 4], id="share-an-hour"),
+        pytest.param(["sensor.flat", "sensor.half_past + sensor.tomorrow"], [5, 12, 12, 5], id="only-where-both-do"),
         pytest.param(["sensor.rising", "sensor.tomorrow"], [1, 1, 8], id="its-own-first"),
         pytest.param(["sensor.tomorrow - 1000", "sensor.rising"], [1, 7, 7], id="its-own-last"),
     ],
