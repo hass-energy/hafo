@@ -38,3 +38,7 @@ node_modules/
 
 # What the usability benchmark saves
 .ux-bench/
+
+# What an agent may run without asking is up to each developer
+.claude/settings.json
+.claude/settings.local.json
