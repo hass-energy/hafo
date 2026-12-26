@@ -4,7 +4,7 @@
 
 # HAFO - Home Assistant Forecaster
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/integration) [![GitHub Release](https://img.shields.io/github/release/hass-energy/hafo.svg)](https://github.com/hass-energy/hafo/releases) [![License](https://img.shields.io/github/license/hass-energy/hafo.svg)](LICENSE) [![Documentation](https://img.shields.io/badge/docs-latest-blue.svg)](https://hass-energy.github.io/hafo/)
+[![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/integration) [![GitHub Release](https://img.shields.io/github/release/hass-energy/hafo.svg)](https://github.com/hass-energy/hafo/releases) [![License](https://img.shields.io/github/license/hass-energy/hafo.svg)](LICENSE) [![Documentation](https://img.shields.io/badge/docs-latest-blue.svg)](https://hafo.haeo.io/)
 
 HAFO (Home Assistant Forecaster) is a custom integration that creates forecast helper sensors using various forecasting engines.
 It transforms data from different sources into future predictions, making it easy to forecast values for sensors that don't have native forecast support.
@@ -37,12 +37,12 @@ This focused approach means:
 
 ## 📚 Documentation
 
-**[Read the full documentation →](https://hass-energy.github.io/hafo/)**
+**[Read the full documentation →](https://hafo.haeo.io/)**
 
-- **[Installation Guide](https://hass-energy.github.io/hafo/user-guide/installation/)** - Get started with HAFO
-- **[Configuration Guide](https://hass-energy.github.io/hafo/user-guide/configuration/)** - Set up your forecasters
-- **[Forecasters](https://hass-energy.github.io/hafo/user-guide/forecasters/)** - Available forecasting engines
-- **[Developer Guide](https://hass-energy.github.io/hafo/developer-guide/)** - Contribute to HAFO
+- **[Installation Guide](https://hafo.haeo.io/user-guide/installation/)** - Get started with HAFO
+- **[Configuration Guide](https://hafo.haeo.io/user-guide/configuration/)** - Set up your forecasters
+- **[Forecasters](https://hafo.haeo.io/user-guide/forecasters/)** - Available forecasting engines
+- **[Developer Guide](https://hafo.haeo.io/developer-guide/)** - Contribute to HAFO
 
 ## ✨ Features
 
