@@ -4,6 +4,7 @@
     "step": {
       "user": {
         "title": "Create Forecast Helper",
+        "description": "Choose how to forecast.",
         "menu_option_descriptions": {
           "boosted_trees": "Learns combinations of the time and the inputs.",
           "chronos_3": "The most accurate for most sensors. Downloads 93 MB once.",

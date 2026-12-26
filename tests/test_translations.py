@@ -27,6 +27,11 @@ def test_every_forecaster_has_words() -> None:
         assert set(fields.get("data_description", ())) <= set(fields["data"])
 
 
+def test_the_first_step_has_a_description() -> None:
+    """Hassfest asks for one from every helper, and only runs in CI."""
+    assert ENGLISH["config"]["step"]["user"]["description"]
+
+
 def test_both_flows_use_the_same_words() -> None:
     """Changing a forecast shows the same menu and fields as creating it."""
     create, change = (ENGLISH[flow]["step"] for flow in ("config", "options"))
