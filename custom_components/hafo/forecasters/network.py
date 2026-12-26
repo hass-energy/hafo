@@ -14,14 +14,14 @@ import json
 import math
 from pathlib import Path
 from statistics import NormalDist
-from typing import Any
+from typing import TypedDict
 
 import numpy as np
 from numpy.typing import NDArray
 
 from custom_components.hafo.calendar import Floats
 
-type Singles = NDArray[np.floating[Any]]
+type Singles = NDArray[np.floating]
 """Numbers at single precision, which is all the network needs."""
 
 type Turn = tuple[Singles, Singles]
@@ -50,6 +50,13 @@ _SPREAD_SHARES = (1.0, 0.5, 0.25, 0.125)
 _SMALLEST_SCALE = 1e-3
 
 
+class _Entry(TypedDict):
+    """Where a weight is in the file."""
+
+    data_offsets: tuple[int, int]
+    shape: list[int]
+
+
 class Weights:
     """The weights in a safetensors file.
 
@@ -61,7 +68,7 @@ class Weights:
         """Initialize from the file."""
         with path.open("rb") as file:
             length = int.from_bytes(file.read(8), "little")
-            self._entries: Mapping[str, Mapping[str, Any]] = json.loads(file.read(length))
+            self._entries: Mapping[str, _Entry] = json.loads(file.read(length))
         self._data = np.memmap(path, np.uint8, "r", offset=8 + length)
         self.blocks = len({name.split(".")[2] for name in self._entries if name.startswith("encoder.block.")})
 

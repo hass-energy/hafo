@@ -13,7 +13,7 @@ from pathlib import Path
 import re
 import sys
 import threading
-from typing import Any, override
+from typing import override
 from unittest.mock import patch
 
 from homeassistant.config_entries import SOURCE_USER
@@ -140,7 +140,7 @@ async def _async_add_forecast(live: LiveHomeAssistant, settings: Settings) -> No
     await live.hass.async_block_till_done()
 
 
-async def _no_download(*_args: Any) -> None:
+async def _no_download(*_args: object) -> None:
     msg = "there is no internet in the benchmark"
     raise OSError(msg)
 

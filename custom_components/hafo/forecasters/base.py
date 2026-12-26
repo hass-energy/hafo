@@ -1,17 +1,17 @@
 """What every forecaster works from and provides."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path
-from typing import Any, ClassVar, Final, Self
+from typing import ClassVar, Final, Literal, Self
 
 import numpy as np
 from numpy.typing import NDArray
 
 from custom_components.hafo.calendar import HOURS_PER_DAY, Calendar, Floats
 from custom_components.hafo.const import CONF_ADVANCED, CONF_FORECAST_DAYS, CONF_INPUTS, CONF_OUTPUTS
+from custom_components.hafo.settings import Settings
 
 from .limits import Limits
 
@@ -90,7 +90,7 @@ class Forecaster(ABC):
     """
 
     forecast_type: ClassVar[str]
-    days_setting: ClassVar[str] = CONF_FORECAST_DAYS
+    days_setting: ClassVar[Literal["forecast_days", "history_days"]] = CONF_FORECAST_DAYS
     advanced_settings: ClassVar[tuple[str, ...]] = ()
     uses_inputs: ClassVar[bool] = False
     lookback_days: ClassVar[int]
@@ -108,7 +108,7 @@ class Forecaster(ABC):
         return *inputs, CONF_OUTPUTS, cls.days_setting, CONF_ADVANCED
 
     @classmethod
-    def from_settings(cls, settings: Mapping[str, Any], downloads: Path) -> Self:  # noqa: ARG003
+    def from_settings(cls, settings: Settings, downloads: Path) -> Self:  # noqa: ARG003
         """Return the forecaster with a forecast's settings, and the folder its download is in."""
         return cls(settings[cls.days_setting], limits=Limits.from_settings(settings))
 

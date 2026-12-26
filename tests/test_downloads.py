@@ -4,7 +4,6 @@ import asyncio
 from dataclasses import replace
 import hashlib
 from pathlib import Path
-from typing import Any
 
 from aiohttp import ClientError
 from freezegun.api import FrozenDateTimeFactory
@@ -15,6 +14,7 @@ import numpy as np
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker, AiohttpClientMockResponse
+import yarl
 
 from custom_components.hafo.downloads import WAIT_SECONDS, async_ensure_download, download_folder
 from custom_components.hafo.errors import ForecastError
@@ -129,7 +129,7 @@ def slow(contents: bytes, aioclient_mock: AiohttpClientMocker, freezer: FrozenDa
     """Provide what a download waits for, for longer than anyone waits for it."""
     finish = asyncio.Event()
 
-    async def answer(method: str, url: Any, _data: object) -> AiohttpClientMockResponse:
+    async def answer(method: str, url: yarl.URL, _data: object) -> AiohttpClientMockResponse:
         freezer.tick(WAIT_SECONDS + 1)
         await finish.wait()
         return AiohttpClientMockResponse(method, url, response=contents)

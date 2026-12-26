@@ -1,6 +1,6 @@
 """Tests for the forms that set up and change a forecast."""
 
-from typing import Any, cast
+from typing import Any  # noqa: TID251 (which keys a step's result has depends on its type)
 
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState, ConfigFlowResult
 from homeassistant.core import HomeAssistant
@@ -10,6 +10,7 @@ import pytest
 from custom_components.hafo.const import DOMAIN
 from custom_components.hafo.coordinator import create_forecaster
 from custom_components.hafo.forecasters import FORECASTERS
+from custom_components.hafo.settings import Settings
 
 from .recorder import ADVANCED, NOW, async_add_sensor, async_setup_forecast
 
@@ -26,7 +27,7 @@ async def sensors(recorded_hass: HomeAssistant) -> None:
 
 def _shown(result: ConfigFlowResult) -> dict[str, Any]:
     """Return a step's result as a plain dictionary, as which keys it has depends on its type."""
-    return cast("dict[str, Any]", result)
+    return {**result}
 
 
 async def _create(hass: HomeAssistant, values: dict[str, Any], kind: str = "historical_shift") -> dict[str, Any]:
@@ -179,9 +180,9 @@ async def test_every_type_can_be_chosen(hass: HomeAssistant, kind: str) -> None:
     menu = _shown(await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER}))
     assert menu["menu_options"] == list(FORECASTERS)
     form = _shown(await hass.config_entries.flow.async_configure(menu["flow_id"], {"next_step_id": kind}))
-    settings = form["data_schema"]({})
+    settings: dict[str, Any] = form["data_schema"]({})
     assert set(settings) == set(FORECASTERS[kind].setting_names())
-    assert create_forecaster(hass, {"forecast_type": kind, **settings}).horizon > 0
+    assert create_forecaster(hass, Settings(forecast_type=kind, **settings)).horizon > 0
 
 
 async def test_the_same_forecast_twice(hass: HomeAssistant) -> None:

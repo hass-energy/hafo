@@ -15,7 +15,6 @@ import socket
 import sqlite3
 import tempfile
 import threading
-from typing import Any
 from unittest.mock import patch
 
 import freezegun
@@ -67,7 +66,7 @@ class LiveHomeAssistant:
         """Return where its web pages are."""
         return f"http://127.0.0.1:{self.port}"
 
-    def run[T](self, task: Coroutine[Any, Any, T], timeout: float = 30) -> T:
+    def run[T](self, task: Coroutine[object, object, T], timeout: float = 30) -> T:
         """Run something in Home Assistant's event loop, and return its result."""
         return asyncio.run_coroutine_threadsafe(task, self.loop).result(timeout)
 
@@ -171,7 +170,7 @@ async def _async_start(config: Path, port: int) -> HomeAssistant:
     await _async_add_user(hass)
 
     async_initialize_recorder(hass)
-    components: dict[str, dict[str, Any]] = {
+    components: dict[str, dict[str, object]] = {
         "http": {"server_port": port},
         "frontend": {},
         "config": {},
@@ -196,7 +195,7 @@ async def _async_start(config: Path, port: int) -> HomeAssistant:
 async def _async_add_user(hass: HomeAssistant) -> None:
     """Add the one user, who is logged in without a password when connecting from this computer."""
     networks = ["127.0.0.1/32", "::1/128"]
-    providers: list[dict[str, Any]] = [
+    providers: list[dict[str, object]] = [
         {"type": "trusted_networks", "trusted_networks": networks, "allow_bypass_login": True}
     ]
     hass.auth = await auth_manager_from_config(hass, provider_configs=providers, module_configs=[])

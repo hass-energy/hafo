@@ -1,11 +1,10 @@
 """Forecasts that entities publish, as future values of inputs."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import pairwise
 from operator import itemgetter
-from typing import Any
 
 from homeassistant.components.weather import SERVICE_GET_FORECASTS
 from homeassistant.components.weather.const import DOMAIN as WEATHER_DOMAIN
@@ -105,7 +104,7 @@ async def async_get_forecasts(
     cover them, as forecasts can start and end at any minute. A value that a
     weather entity forecasts goes by a name like ``weather.home.temperature``.
     """
-    weather: dict[str, list[Any]] = {}
+    weather: dict[str, Sequence[object]] = {}
     found: dict[str, Series] = {}
     for entity_id in entity_ids:
         domain, name, *value = entity_id.split(".")
@@ -158,20 +157,20 @@ def _with_zeros(points: Points, period: int) -> Points:
     return sorted(points + gaps, key=itemgetter(0))
 
 
-def _listed(items: object, value_key: str) -> list[Any]:
+def _listed(items: object, value_key: str) -> Sequence[object]:
     """Return the items of an attribute, where some have the values by their times instead of a list."""
     if isinstance(items, dict):
         return [{_TIME: time, value_key: value} for time, value in items.items()]
     return items if isinstance(items, list) else []
 
 
-async def _async_get_weather(hass: HomeAssistant, entity_id: str) -> list[Any]:
+async def _async_get_weather(hass: HomeAssistant, entity_id: str) -> Sequence[object]:
     """Return what a weather entity forecasts for each hour, which is nothing when it can't."""
     # The service refuses some IDs that an equation can have, with an error of another kind
     if hass.states.get(entity_id) is None:
         return []
     try:
-        response: Any = await hass.services.async_call(
+        response = await hass.services.async_call(
             WEATHER_DOMAIN,
             SERVICE_GET_FORECASTS,
             {ATTR_ENTITY_ID: entity_id, "type": "hourly"},
@@ -180,10 +179,12 @@ async def _async_get_weather(hass: HomeAssistant, entity_id: str) -> list[Any]:
         )
     except HomeAssistantError:
         return []
-    return response.get(entity_id, {}).get("forecast", [])
+    entity = (response or {}).get(entity_id)
+    hours = entity.get("forecast") if isinstance(entity, dict) else None
+    return hours if isinstance(hours, list) else []
 
 
-def _weather_points(hours: list[Any], value: str) -> Points:
+def _weather_points(hours: Sequence[object], value: str) -> Points:
     points = _read(hours, "datetime", value)
     return _held(points) if value in _WEATHER_OF_AN_HOUR else points
 
@@ -196,7 +197,7 @@ def _weather_unit(state: State | None, value: str) -> str | None:
     return f"{unit}/h" if unit and value == "precipitation" else unit
 
 
-def _read(items: list[Any], time_key: str, value_key: str) -> Points:
+def _read(items: Sequence[object], time_key: str, value_key: str) -> Points:
     """Return the points in a list of dictionaries, without those that have no time or number."""
     points = [
         (time.timestamp(), value)

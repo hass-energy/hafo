@@ -1,9 +1,9 @@
 """Tests for how walkthroughs end up in the documentation."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -41,11 +41,16 @@ def test_there_are_guides() -> None:
     assert find_guides()
 
 
+@dataclass
+class _Page:
+    lines: list[str]
+
+
 @pytest.fixture
 def show(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[], str]:
     """Provide what the page's last block is shown as."""
     monkeypatch.setattr(fence, "DOCS", tmp_path)
-    page = SimpleNamespace(lines=PAGE.splitlines())
+    page = _Page([*PAGE.splitlines()])
     return lambda: fence.format_guide(read_blocks(PAGE)[1].source, "guide", "guide", {}, page)
 
 

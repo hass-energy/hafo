@@ -5,12 +5,20 @@ The screenshots come from ``runner``. Without them, a block is shown as a note.
 
 from html import escape
 import json
-from typing import Any
+from typing import Protocol
 
 from .blocks import DOCS, MANIFEST, read_blocks
 
 
-def format_guide(source: str, _language: str, _class: str, _options: dict[str, str], md: Any, **_kwargs: Any) -> str:
+class Page(Protocol):
+    """The page a block is on, as Python-Markdown passes it."""
+
+    lines: list[str]
+
+
+def format_guide(
+    source: str, _language: str, _class: str, _options: dict[str, str], md: Page, **_kwargs: object
+) -> str:
     """Return the slideshow of a ``guide`` block.
 
     pymdownx.superfences calls this with the block, and the page it is on.
@@ -23,7 +31,7 @@ def format_guide(source: str, _language: str, _class: str, _options: dict[str, s
     return '<p class="guide-placeholder"><em>The guide tests add the screenshots here.</em></p>'
 
 
-def format_guide_setup(*_args: Any, **_kwargs: Any) -> str:
+def format_guide_setup(*_args: object, **_kwargs: object) -> str:
     """Return nothing, as a ``guide-setup`` block is only there for what comes after it."""
     return ""
 

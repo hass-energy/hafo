@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Iterable, Mapping
 from functools import partial
-from typing import Any
+from typing import Any  # noqa: TID251 (Home Assistant's type of what a form submits)
 
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlowWithReload
 from homeassistant.core import HomeAssistant, callback
@@ -38,6 +38,7 @@ from .forecasters import FORECASTERS
 from .forecasters.limits import Limits
 from .frontend import EquationsSelector, InputsSelector, async_register_frontend
 from .published import FORECAST_ATTRIBUTES
+from .settings import Settings
 
 
 def _days(maximum: int, *, minimum: int = 1) -> vol.All:
@@ -104,7 +105,7 @@ def _with_choices(advanced: Mapping[str, Any]) -> dict[str, Any]:
     return {**advanced, **limits}
 
 
-def _limits_error(settings: Mapping[str, Any]) -> ForecastError | None:
+def _limits_error(settings: Settings) -> ForecastError | None:
     """Return why the lowest and highest can't be used, or None when they can."""
     limits = Limits.from_settings(settings)
     if limits.lowest is not None and limits.highest is not None and limits.lowest >= limits.highest:
@@ -112,7 +113,7 @@ def _limits_error(settings: Mapping[str, Any]) -> ForecastError | None:
     return None
 
 
-async def _async_check(hass: HomeAssistant, settings: Mapping[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
+async def _async_check(hass: HomeAssistant, settings: Settings) -> tuple[dict[str, str], dict[str, str]]:
     """Return the form's error when the settings can't be forecast with, and the words that go with it."""
     field, error = CONF_ADVANCED, _limits_error(settings)
     if error is None:
@@ -122,7 +123,7 @@ async def _async_check(hass: HomeAssistant, settings: Mapping[str, Any]) -> tupl
     return {field: "equation"}, {"problem": await async_describe(hass, error)}
 
 
-async def _async_equations_error(hass: HomeAssistant, settings: Mapping[str, Any]) -> tuple[str, ForecastError | None]:
+async def _async_equations_error(hass: HomeAssistant, settings: Settings) -> tuple[str, ForecastError | None]:
     """Return why the outputs can't be forecast from the inputs, if they can't, and which of the two that is about."""
     if not settings[CONF_OUTPUTS]:
         return CONF_OUTPUTS, ForecastError(Reason.NO_OUTPUTS)
@@ -162,11 +163,11 @@ class HafoConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Choose what to forecast."""
-        settings = {CONF_FORECAST_TYPE: self._type, **(user_input or {})}
+        settings: dict[str, Any] = {CONF_FORECAST_TYPE: self._type, **(user_input or {})}
         errors: dict[str, str] = {}
         placeholders = {"problem": ""}
         if user_input is not None:
-            errors, placeholders = await _async_check(self.hass, settings)
+            errors, placeholders = await _async_check(self.hass, Settings(**settings))
             if not errors:
                 if any({**entry.data, **entry.options} == settings for entry in self._async_current_entries()):
                     return self.async_abort(reason="already_configured")
@@ -190,7 +191,7 @@ class HafoOptionsFlow(OptionsFlowWithReload):
         errors: dict[str, str] = {}
         placeholders = {"problem": ""}
         if user_input is not None:
-            errors, placeholders = await _async_check(self.hass, settings)
+            errors, placeholders = await _async_check(self.hass, Settings(**settings))
             if not errors:
                 return self.async_create_entry(data=user_input)
         return self.async_show_form(

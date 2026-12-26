@@ -5,7 +5,6 @@ screenshots only change when HAFO or Home Assistant does.
 """
 
 from datetime import datetime, timedelta
-from typing import Any
 from zoneinfo import ZoneInfo
 
 from homeassistant.components.recorder.models import StatisticMeanType
@@ -33,7 +32,7 @@ async def async_add_demo_home(hass: HomeAssistant) -> None:
     now = NOW.astimezone(ZoneInfo("UTC")).replace(minute=0)
     hours = [now - timedelta(hours=hour) for hour in range(HISTORY_DAYS * 24, 0, -1)]
     power = {"device_class": "power", "state_class": "measurement"}
-    sensors: dict[str, dict[str, Any]] = {
+    sensors: dict[str, dict[str, str]] = {
         "house_load": {**power, "friendly_name": "House load", "unit_of_measurement": UnitOfPower.KILO_WATT},
         "air_conditioner": {**power, "friendly_name": "Air conditioner", "unit_of_measurement": UnitOfPower.WATT},
         "solar_power": {**power, "friendly_name": "Solar power", "unit_of_measurement": UnitOfPower.KILO_WATT},

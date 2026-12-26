@@ -15,14 +15,9 @@ from .errors import ForecastError, Reason
 from .forecasters.features import input_row
 from .history import Series, evaluate, in_unit
 from .published import READS_PER_HOUR, async_get_forecasts, hourly_averages
+from .settings import Input
 
 type Indices = NDArray[np.int64]
-
-type Input = list[str]
-"""Equations for the same thing, as in the settings. Each tells what it was, what it is going to be, or both.
-
-Where several know the same time, the first of them counts.
-"""
 
 
 def entities_used(equations: Iterable[str]) -> set[str]:
