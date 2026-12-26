@@ -114,6 +114,36 @@ async def test_a_forecast(load: str, hass: HomeAssistant, contents: bytes, aiocl
     assert not _path(hass).exists()
 
 
+async def test_swapping_the_forecaster(
+    load: str, hass: HomeAssistant, contents: bytes, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """The model is shown the usual amount of history, and stays for changing back until the forecasts are gone."""
+    aioclient_mock.get(URL, content=contents)
+    entry = await async_setup_forecast(hass, [load], forecast_type="typical_week", forecast_days=2)
+
+    async def swap(forecast_type: str) -> None:
+        options = hass.config_entries.options
+        flow = await options.async_init(entry.entry_id)
+        for choice in ("forecaster", forecast_type):
+            await options.async_configure(flow["flow_id"], {"next_step_id": choice})
+        await options.async_configure(flow["flow_id"], {})
+        await hass.async_block_till_done()
+
+    await swap("chronos_3")
+    assert entry.runtime_data.settings["advanced"] == {"context_days": 56, **ADVANCED}
+    assert _path(hass).exists()
+
+    await swap("typical_week")
+    assert entry.runtime_data.settings["advanced"] == ADVANCED
+    assert _path(hass).exists()
+
+    other = await async_setup_forecast(hass, [load])
+    await hass.config_entries.async_remove(other.entry_id)
+    assert _path(hass).exists()
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert not _path(hass).exists()
+
+
 async def test_setup_waits_for_the_download(
     load: str, hass: HomeAssistant, contents: bytes, aioclient_mock: AiohttpClientMocker
 ) -> None:

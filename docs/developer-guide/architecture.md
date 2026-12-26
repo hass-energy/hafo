@@ -44,6 +44,7 @@ Puts the history and the forecast of each input together, and fills in the hours
 ### Downloads (`downloads.py`)
 
 Downloads the file a forecaster needs, which its `download` attribute describes, and removes it with the last forecast that uses it.
+A forecast that was changed to another forecaster leaves the file, which is then removed with the last forecast of all.
 The one there is holds the weights of Chronos-3.
 Its network is in `forecasters/network.py` and needs only NumPy.
 

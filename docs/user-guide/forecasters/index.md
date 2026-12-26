@@ -21,6 +21,8 @@ Choose Regression to do without the download, or for the least work for Home Ass
 Choose Typical week with less than two weeks of history and no download.
 Choose Repeat past days when you want to see exactly what a forecast came from.
 
+You can [change the forecaster](../configuration.md#changing-the-forecaster) of a forecast later on, and keep its sensors.
+
 ## How Forecasts Work
 
 All forecasters in HAFO follow a similar pattern:

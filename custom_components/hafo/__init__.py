@@ -66,14 +66,18 @@ async def async_migrate_entry(hass: HomeAssistant, entry: HafoConfigEntry) -> bo
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: HafoConfigEntry) -> None:
-    """Remove what the forecast had downloaded, unless another one needs it."""
-    download = _download_of(entry)
+    """Remove the file that the forecast used, or all of them with the last forecast, unless another one needs it.
+
+    One that was changed to another forecaster leaves its file, as it can be changed back.
+    """
     others = hass.config_entries.async_entries(DOMAIN)
-    if download is not None and download not in {_download_of(other) for other in others}:
-        await async_remove_download(hass, download)
+    unused = {_download_of(entry)} if others else {forecaster.download for forecaster in FORECASTERS.values()}
+    for download in unused - {_download_of(other) for other in others}:
+        if download is not None:
+            await async_remove_download(hass, download)
 
 
 def _download_of(entry: ConfigEntry) -> Download | None:
     """Return the file that a forecast needs, if any."""
-    forecaster = FORECASTERS.get(entry.data[CONF_FORECAST_TYPE])
+    forecaster = FORECASTERS.get({**entry.data, **entry.options}[CONF_FORECAST_TYPE])
     return forecaster.download if forecaster else None

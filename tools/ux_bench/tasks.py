@@ -21,7 +21,7 @@ class Task:
     settings: Settings
     """What its settings should be. Of several values in a tuple, any one will do."""
     existing: Settings | None = None
-    """The settings of a forecast that is there from the start."""
+    """The settings of a forecast that is there from the start, and has to be changed rather than replaced."""
 
 
 def _in_any_order(*equations: str) -> tuple[list[str], ...]:
@@ -82,6 +82,16 @@ TASKS = {
             "forecast_days": 2,
         },
     ),
+    "swap": Task(
+        goal="You already have a forecast of your grid power, and your battery reads the sensor that it has."
+        " Make that forecast simply assume that the past 14 days will happen again, and keep its sensor.",
+        existing={
+            CONF_FORECAST_TYPE: "regression",
+            "inputs": [["sensor.solar_power"]],
+            "outputs": ["sensor.grid_power"],
+        },
+        settings={CONF_FORECAST_TYPE: "historical_shift", "outputs": ["sensor.grid_power"], "history_days": 14},
+    ),
     "unlimit": Task(
         goal="Your forecast of your solar power never goes above 3 kW, because it was set up that way."
         " You now have more panels, so remove that limit. It should still never be negative.",
@@ -100,10 +110,12 @@ TASKS = {
 }
 
 
-def find_problems(task: Task, forecasts: Sequence[Settings]) -> list[str]:
-    """Return what is wrong with the forecasts that there are afterwards."""
+def find_problems(task: Task, forecasts: Sequence[Settings], *, replaced: bool = False) -> list[str]:
+    """Return what is wrong with the forecasts that there are afterwards, or with replacing the one there was."""
     if len(forecasts) != 1:
         return [f"There should be one forecast, but there are {len(forecasts)}"]
+    if replaced:
+        return ["The forecast should have been changed, but was replaced by a new one"]
     advanced = forecasts[0].get(CONF_ADVANCED)
     found = {**forecasts[0], **(advanced if isinstance(advanced, Mapping) else {})}
     return [

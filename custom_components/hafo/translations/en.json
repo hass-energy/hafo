@@ -60,8 +60,32 @@
   },
   "options": {
     "step": {
+      "forecaster": {
+        "title": "Forecaster",
+        "menu_option_descriptions": {
+          "boosted_trees": "Learns steps and combinations of the time and the inputs, with many small decision trees.",
+          "chronos_3": "Uses what a model from Amazon learned from many other series. Downloads 93 MB once.",
+          "historical_shift": "Repeats the past days as they were.",
+          "regression": "Learns the effect of the time and of each input, and adds them up.",
+          "similar_days": "Averages the past days that were most like the coming one.",
+          "typical_week": "Averages what usually happens at each hour, counting recent and like days most."
+        },
+        "menu_options": {
+          "boosted_trees": "Boosted trees",
+          "chronos_3": "Chronos-3",
+          "historical_shift": "Repeat past days",
+          "regression": "Regression",
+          "similar_days": "Similar days",
+          "typical_week": "Typical week"
+        }
+      },
       "init": {
         "title": "Configure Forecast Helper",
+        "menu_option_descriptions": { "forecaster": "{forecaster}" },
+        "menu_options": { "forecaster": "Forecaster", "settings": "Settings" }
+      },
+      "settings": {
+        "title": "{forecaster}",
         "data": {
           "forecast_days": "Forecast days",
           "history_days": "History days",

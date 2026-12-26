@@ -49,6 +49,12 @@ def test_other_settings_dont(forecasts: list[dict[str, object]], problem: str) -
     assert problem in found
 
 
+def test_a_replaced_forecast() -> None:
+    """Its sensor is gone, so having the right settings isn't enough."""
+    (found,) = find_problems(TASK, [MET], replaced=True)
+    assert "was replaced" in found
+
+
 @pytest.mark.parametrize("task", TASKS.values(), ids=TASKS)
 def test_nothing_is_done_yet(task: Task) -> None:
     """No goal is met by the forecast that is there from the start."""

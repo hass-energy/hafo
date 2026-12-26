@@ -8,11 +8,19 @@ description: The setup and options form of a forecast helper — config_flow.py,
 ## The flow
 
 `HafoConfigFlow` starts with a menu of the forecasters, and goes on to one form for the settings of the chosen one.
-`HafoOptionsFlow` shows the same form to change a forecast.
+`HafoOptionsFlow` starts with a choice between the two: the same form for the current forecaster, or the same menu to change to another one.
 
 - `_schema()` builds the form of any forecaster from its class attributes, for both flows. Don't write a step for one forecaster.
 - A setting that several forecasters can have is a field in `_schema()`. One that only some have in the Advanced section is in `_advanced()`.
 - Settings that most people can leave alone go in the Advanced section, with a default that suits most sensors.
+
+## Let the structure explain
+
+The steps, the order of the fields, the labels and the defaults have to make the form clear, not text.
+
+- A field has a label that says what it is, and at most one short line below it. Many need none.
+- Explanations, examples and exceptions go in the documentation, which the help button of the form leads to.
+- When somebody gets lost, change the structure: split a step, rename a label, show a field where it is looked for. Don't add a sentence that explains it.
 
 ## Validation
 
@@ -25,6 +33,7 @@ Because the form has checked the settings, the rest of HAFO can assume that they
 ## Stored settings
 
 - `entry.data` has what a forecast was created with, and `entry.options` what it was changed to. Read `{**entry.data, **entry.options}`.
+- A forecast that was changed to another forecaster keeps the inputs and days that only the former one has. `settings_in_use()` leaves them out, so forecast and compare with what it returns.
 - Changing the shape of settings that a release has saved needs a higher `VERSION`, and a step in `async_migrate_entry()` that keeps the sensors and their entity IDs.
 - `OptionsFlowWithReload` starts a forecast again after a change, also one that couldn't start. Don't add an update listener, which only a forecast that did start has.
 - Settings that were only ever on `main` need no migration. Look at the last release to tell.

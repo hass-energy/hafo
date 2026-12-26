@@ -27,10 +27,13 @@ def test_every_forecaster_has_words() -> None:
         assert set(fields["data"]) == set(fields["data_description"])
 
 
-def test_both_forms_use_the_same_words() -> None:
-    """Changing a forecast shows the same fields as creating it."""
-    create, change = ENGLISH["config"]["step"]["settings"], ENGLISH["options"]["step"]["init"]
-    assert all(create[part] == change[part] for part in ("data", "data_description", "sections"))
+def test_both_flows_use_the_same_words() -> None:
+    """Changing a forecast shows the same menu and fields as creating it."""
+    create, change = (ENGLISH[flow]["step"] for flow in ("config", "options"))
+    for part in ("menu_options", "menu_option_descriptions"):
+        assert create["user"][part] == change["forecaster"][part]
+    for part in ("data", "data_description", "sections"):
+        assert create["settings"][part] == change["settings"][part]
 
 
 def test_the_form_elements_use_the_same_words() -> None:
