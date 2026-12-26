@@ -42,11 +42,11 @@ The outdoor temperature had a simulated forecast here, so yours will differ.
 
 ## Settings
 
-| Setting       | Description                       | Default |
-| ------------- | --------------------------------- | ------- |
-| Inputs        | What helps to explain the outputs | None    |
-| Outputs       | What to forecast                  | -       |
-| Forecast days | How many days ahead to forecast   | 3       |
+| Setting          | Description                       | Default |
+| ---------------- | --------------------------------- | ------- |
+| Inputs           | What helps to explain the outputs | None    |
+| Outputs          | What to forecast                  | -       |
+| Days to forecast | How many days ahead to forecast   | 3       |
 
 An output needs two weeks of hourly statistics.
 

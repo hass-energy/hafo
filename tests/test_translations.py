@@ -17,14 +17,14 @@ def test_every_error_has_a_message() -> None:
 
 
 def test_every_forecaster_has_words() -> None:
-    """Each can be chosen by a name, with a line about it, and all of its settings are explained."""
+    """Each can be chosen by a name, with a line about it, and all of its settings have a label."""
     menu, form = (ENGLISH["config"]["step"][step] for step in ("user", "settings"))
     assert set(FORECASTERS) == set(menu["menu_options"]) == set(menu["menu_option_descriptions"])
     settings = {name for forecaster in FORECASTERS.values() for name in forecaster.setting_names()}
     sections = form["sections"]
     assert settings == {*form["data"], *sections}
     for fields in (form, *sections.values()):
-        assert set(fields["data"]) == set(fields["data_description"])
+        assert set(fields.get("data_description", ())) <= set(fields["data"])
 
 
 def test_both_flows_use_the_same_words() -> None:

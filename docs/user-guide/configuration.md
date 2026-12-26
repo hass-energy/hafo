@@ -101,23 +101,23 @@ In an hour that no forecast covers, the input follows its usual pattern, which i
 So an input can do without a forecast.
 An equation where only some of the sensors have a forecast still counts with those, and only the others follow their usual pattern.
 
-### Forecast days
+### Days to forecast
 
 How many days ahead to forecast.
 Every forecaster but Repeat past days asks for this.
 
-### History Days
+### Days to repeat
 
 Only for Repeat past days.
 
 How many of the past days to repeat.
 The forecast is just as many days long.
 
-| History Days | Best For                                         |
-| ------------ | ------------------------------------------------ |
-| 1-3          | Highly variable data, recent patterns only       |
-| 7 (default)  | Weekly patterns (weekday vs weekend differences) |
-| 14-30        | Patterns that repeat over more than a week       |
+| Days to repeat | Best For                                         |
+| -------------- | ------------------------------------------------ |
+| 1-3            | Highly variable data, recent patterns only       |
+| 7 (default)    | Weekly patterns (weekday vs weekend differences) |
+| 14-30          | Patterns that repeat over more than a week       |
 
 **Example:** With 7 days, the power usage from last Monday 2pm becomes the forecast for next Monday 2pm.
 

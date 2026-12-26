@@ -4,7 +4,7 @@ Common issues and solutions for HAFO.
 
 ## The form has no box for the outputs
 
-**Symptom**: The form only asks for the history days.
+**Symptom**: The form only asks for the days.
 
 **Cause**: The page was opened before HAFO was first used, and doesn't have its form elements yet.
 
