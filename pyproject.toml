@@ -1,6 +1,6 @@
 [project]
 name = "hafo"
-version = "0.2.0rc1"
+version = "0.2.0rc2"
 description = "Home Assistant Forecaster - Entity forecasting for Home Assistant"
 readme = "README.md"
 requires-python = ">=3.13.2,<3.14"
