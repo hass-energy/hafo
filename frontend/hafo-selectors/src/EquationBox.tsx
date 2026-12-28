@@ -5,6 +5,7 @@ import { isSearch, termAt } from "./equation";
 import type { Translate } from "./i18n";
 import type { SelectorHass } from "./types";
 import { useEntityList } from "./use-entity-list";
+import type { Offer } from "./use-entity-list";
 
 export interface EquationBoxProps {
   hass: SelectorHass | null;
@@ -12,6 +13,8 @@ export interface EquationBoxProps {
   domains: string[];
   label: string;
   disabled: boolean;
+  /** What to offer, or every entity of the domains when left out. */
+  offer?: Offer | undefined;
   t: Translate;
   onChange: (equation: string) => void;
 }
@@ -24,6 +27,13 @@ export interface EquationBoxProps {
  */
 export function EquationBox(props: EquationBoxProps): JSX.Element {
   const { hass, value, domains, label, disabled, t, onChange } = props;
+  const {
+    offer = {
+      placeholder: t("entities.options.search_placeholder"),
+      accepts: () => true,
+      noMatches: t("entities.options.no_matches"),
+    },
+  } = props;
   const input = useRef<HTMLInputElement>(null);
   const [position, setPosition] = useState(0);
   // Where the cursor goes once the box shows a picked entity
@@ -33,6 +43,7 @@ export function EquationBox(props: EquationBoxProps): JSX.Element {
   const list = useEntityList({
     hass,
     domains,
+    offer,
     // A finished term isn't searched for, so the list has every entity to replace it with
     query: isSearch(hass, term) ? term.text : "",
     label,
@@ -82,7 +93,7 @@ export function EquationBox(props: EquationBoxProps): JSX.Element {
         autocapitalize="off"
         spellcheck={false}
         disabled={disabled}
-        placeholder={t("entities.options.search_placeholder")}
+        placeholder={offer.placeholder}
         value={value}
         onFocus={() => follow(false)}
         onClick={() => follow(false)}

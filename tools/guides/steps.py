@@ -26,7 +26,7 @@ _STEPS = _ENGLISH["config"]["step"]
 _FORM = _STEPS["settings"]
 _CHANGE = _ENGLISH["options"]["step"]["init"]["menu_options"]
 _ADVANCED = _FORM["sections"]["advanced"]
-_SOURCE = _ENGLISH["selector"]["inputs"]["options"]["source"]
+_INPUT = _ENGLISH["selector"]["inputs"]["options"]
 _LIMIT_CHOICES = _ENGLISH["selector"]["limit"]["choices"]
 
 # How long a slow computer can take to make a forecast
@@ -60,17 +60,18 @@ class Steps:
 
     def start(self) -> None:
         """Open Home Assistant, past the reload that HAFO asks for the first time."""
-        self.page.goto(self.live.url)
-        self.page.locator("ha-sidebar").wait_for()
+        self._open_home()
         with self.capture.paused():
             self._open_helpers()
             self._choose_integration()
             self._dialog.get_by_text(_ENGLISH["config"]["abort"]["reload_page"]).wait_for()
-        self.page.goto(self.live.url)
-        self.page.locator("ha-sidebar").wait_for()
+        self._open_home()
 
     def add_forecast(self, forecaster: str, **settings: Unpack[Filled]) -> None:
-        """Create a forecast. Outputs and the sources of each input are equations of the names of entities."""
+        """Create a forecast. Outputs and inputs are equations of the names of entities.
+
+        The first equation of an input is for the past, and the others are for the next days.
+        """
         self._open_helpers()
         self._choose_forecaster(forecaster)
         self._fill_form(settings)
@@ -124,6 +125,12 @@ class Steps:
         self.capture.click(self._button("Finish"), "Finish")
         self.live.settle()
 
+    def _open_home(self) -> None:
+        self.page.goto(self.live.url)
+        self.page.locator("ha-sidebar").wait_for()
+        # Until its first dashboard is open, Home Assistant goes there whatever is clicked
+        self.page.wait_for_url("**/lovelace/*")
+
     def _open_helpers(self) -> None:
         if self.page.url.endswith("/config/helpers"):
             return
@@ -157,8 +164,14 @@ class Steps:
             self._write_equation(f"{_FORM['data']['outputs']} {number}", equation)
         for number, sources in enumerate(settings.get("inputs", ()), start=1):
             label = f"{_FORM['data']['inputs']} {number}"
-            for position, equation in enumerate(sources, start=1):
-                self._write_equation(label if position == 1 else _SOURCE.format(name=label, number=position), equation)
+            past, *forecasts = sources
+            self._write_equation(_INPUT["past_box"].format(name=label), past)
+            box = _INPUT["next_box"].format(name=label)
+            for position, equation in enumerate(forecasts, start=1):
+                if position > 1:
+                    self.capture.click(self._button(_INPUT["add"].format(name=box)), "Add another forecast")
+                name = box if position == 1 else _INPUT["source"].format(name=box, number=position)
+                self._write_equation(name, equation)
         for name in (CONF_HISTORY_DAYS, CONF_FORECAST_DAYS):
             if (days := settings.get(name)) is not None:
                 box = self._dialog.get_by_role("spinbutton", name=_FORM["data"][name])

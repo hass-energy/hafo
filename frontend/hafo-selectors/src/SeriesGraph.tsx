@@ -77,7 +77,7 @@ export function SeriesGraph({ hass, name, preview, isToForecast = false, t }: Se
       width: all.length,
       hours,
       heightOf,
-      scale: values.length === 0 ? [] : [...new Set([highest, lowest])],
+      scale: values.length === 0 ? [] : [...new Set([lowest, highest])],
       lines: KINDS.map((kind) => ({ kind, line: lineOf(hours, kind, heightOf) })).filter(({ line }) => line !== ""),
       midnights: hours.flatMap(({ time }, index) => (Number(hourOfDay.format(time)) === 0 ? [index] : [])),
       dayName: new Intl.DateTimeFormat(language, { weekday: "short", ...zone }),
@@ -103,11 +103,6 @@ export function SeriesGraph({ hass, name, preview, isToForecast = false, t }: Se
 
   return (
     <div class="graph">
-      <div class="scale" aria-hidden="true">
-        {scale.map((value) => (
-          <span key={value}>{written(value)}</span>
-        ))}
-      </div>
       <div
         class="plot"
         role="img"
@@ -150,22 +145,27 @@ export function SeriesGraph({ hass, name, preview, isToForecast = false, t }: Se
           </span>
         ))}
       </div>
-      <div class="legend">
-        {hour === undefined ? (
-          lines.map(({ kind }) => (
-            <span key={kind}>
-              <i class={kind} />
-              {t(`inputs.options.${kind}`)}
+      <div class="foot">
+        <div class="legend">
+          {hour === undefined ? (
+            lines.map(({ kind }) => (
+              <span key={kind}>
+                <i class={kind} />
+                {t(`inputs.options.${kind}`)}
+              </span>
+            ))
+          ) : (
+            <span>
+              <i class={hour.kind} />
+              <b>{hour.value === null ? "?" : written(hour.value)}</b> {timeName.format(hour.time)}
+              {" · "}
+              {hour.source === null ? t(`inputs.options.${hour.kind}`) : withNames(hass, hour.source)}
             </span>
-          ))
-        ) : (
-          <span>
-            <i class={hour.kind} />
-            <b>{hour.value === null ? "?" : written(hour.value)}</b> {timeName.format(hour.time)}
-            {" · "}
-            {hour.source === null ? t(`inputs.options.${hour.kind}`) : withNames(hass, hour.source)}
-          </span>
-        )}
+          )}
+        </div>
+        <div class="scale" aria-hidden="true">
+          {scale.map(written).join(" \u2013 ")}
+        </div>
       </div>
     </div>
   );

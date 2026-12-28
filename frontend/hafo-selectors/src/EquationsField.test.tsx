@@ -70,7 +70,7 @@ describe("the list", () => {
   it("can be disabled", () => {
     const field = show(["sensor.source"], { disabled: true });
     expect(boxes(field).every((input) => input.disabled)).toBe(true);
-    expect(get<HTMLButtonElement>(field.root, ".remove").disabled).toBe(true);
+    expect(get<HTMLButtonElement>(field.root, "[aria-label^=Remove]").disabled).toBe(true);
   });
 });
 

@@ -23,7 +23,7 @@ One of these sensors is in kW and the other in W, which HAFO takes care of.
 The graph below it shows the history that the forecast is made from.
 
 It is **affected by** the outdoor temperature.
-Your own sensor knows what that was until now, and the weather entity what it is going to be, so both go into the same box.
+Your own sensor knows its **past**, and the weather entity the **next days**.
 The graph below them shows the two joined together.
 
 ```guide

@@ -13,10 +13,21 @@ const NO_OPTION = -1;
 
 let idCounter = 0;
 
+/** What a list offers, and what it says about that. */
+export interface Offer {
+  /** What the box shows while it is empty. */
+  placeholder: string;
+  /** Return whether to offer an entity. */
+  accepts: (entityId: string) => boolean;
+  /** What to say when nothing offered matches. */
+  noMatches: string;
+}
+
 export interface EntityListOptions {
   hass: SelectorHass | null;
   /** Domains of the entities offered. */
   domains: string[];
+  offer: Offer;
   /** The words to look for. */
   query: string;
   label: string;
@@ -46,7 +57,7 @@ export interface EntityList {
  * sits in the flow of the form, so a dialog grows to fit it instead of clipping it.
  */
 export function useEntityList(props: EntityListOptions): EntityList {
-  const { hass, domains, query, label, chosen, t, onChoose } = props;
+  const { hass, domains, offer, query, label, chosen, t, onChoose } = props;
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(NO_OPTION);
   const [listId] = useState(() => {
@@ -58,7 +69,8 @@ export function useEntityList(props: EntityListOptions): EntityList {
   // Sorting is the slow part, and Home Assistant replaces hass on every state change, so the order
   // is kept while the list is open
   const hasHass = hass !== null;
-  const offered = useMemo(() => (open ? offeredEntities(hass, domains) : []), [open, hasHass, domains.join()]);
+  const find = (): EntityOption[] => offeredEntities(hass, domains).filter(({ entityId }) => offer.accepts(entityId));
+  const offered = useMemo(() => (open ? find() : []), [open, hasHass, domains.join()]);
   const matches = useMemo(() => filterOptions(offered, query), [offered, query]);
   const options = matches.slice(0, MAX_OPTIONS);
 
@@ -66,7 +78,7 @@ export function useEntityList(props: EntityListOptions): EntityList {
     if (typed) {
       setActive(0);
     } else if (!open) {
-      const index = offeredEntities(hass, domains).findIndex((option) => option.entityId === chosen);
+      const index = find().findIndex((option) => option.entityId === chosen);
       setActive(index < MAX_OPTIONS ? index : NO_OPTION);
     }
     closeOnRelease.current = false;
@@ -169,7 +181,7 @@ export function useEntityList(props: EntityListOptions): EntityList {
       </ul>
       <div class="options-note" role="status">
         {matches.length === 0
-          ? t("entities.options.no_matches")
+          ? offer.noMatches
           : matches.length > options.length &&
             t("entities.options.more_matches", { shown: String(options.length), count: String(matches.length) })}
       </div>

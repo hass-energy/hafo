@@ -4,7 +4,7 @@ import "./index";
 import type { InputPreview } from "./sources";
 import { act, fakeHass, get, mount, type } from "./test-helpers";
 import type { Mounted } from "./test-helpers";
-import type { Input } from "./types";
+import type { Input, SelectorHass } from "./types";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -26,7 +26,11 @@ const PREVIEW: Omit<InputPreview, "input"> = {
 const wait = (): Promise<unknown> => new Promise((resolve) => setTimeout(resolve, 80));
 
 /** Show an input with what Home Assistant answers about it, and return what it was asked. */
-async function show(value: Input[], answer: () => Promise<unknown>): Promise<Mounted & { asked: unknown[] }> {
+async function show(
+  value: Input[],
+  answer: () => Promise<unknown>,
+  states: SelectorHass["states"] = {}
+): Promise<Mounted & { asked: unknown[] }> {
   const asked: unknown[] = [];
   const callWS = (message: Record<string, unknown>): Promise<unknown> => {
     if (message["type"] !== "hafo/preview_input") {
@@ -37,6 +41,7 @@ async function show(value: Input[], answer: () => Promise<unknown>): Promise<Mou
   };
   const selector = { hafo_inputs: { domains: ["sensor", "weather"], forecast_attributes: ["forecast"] } };
   const hass = fakeHass({ callWS, config: { time_zone: "Australia/Sydney" } });
+  Object.assign(hass.states, states);
   const field = mount("ha-selector-hafo_inputs", { hass, selector, value });
   await wait();
   return { ...field, asked };
@@ -65,17 +70,30 @@ describe("the graph of an input", () => {
       ["usual", "M3.5 0.5L4.5 0.5"],
     ]);
     expect(texts(field, ".legend span")).toEqual(["Measured", "Forecast", "Usual pattern"]);
-    expect(texts(field, ".scale span")).toEqual(["30 °C", "10 °C"]);
+    expect(texts(field, ".scale")).toEqual(["10 °C – 30 °C"]);
     expect(texts(field, ".days span")).toEqual(["Tue"]);
   });
 
   it("says how many hours each forecast is used for", async () => {
     const field = await show([[SENSOR, WEATHER, "sensor.solar"]], () => Promise.resolve(PREVIEW));
-    expect(texts(field, ".note:not(.hint)").filter(Boolean)).toEqual([
-      "Outdoor temperature · has history",
-      "Home temperature · has a forecast, used for 2 of the next 4 hours",
-      "Solar · has a forecast, used for 0 of the next 4 hours",
+    expect(texts(field, ".note").filter(Boolean)).toEqual([
+      "Outdoor temperature",
+      "Home temperature · used for 2 of the next 4 hours",
+      "Solar · used for 0 of the next 4 hours",
     ]);
+  });
+
+  it("shows a sensor with a forecast in both boxes, wherever it was chosen", async () => {
+    const answer = { ...PREVIEW, sources: ["sensor.humidity", "sensor.humidity", null, null] };
+    const hass = { "sensor.humidity": { state: "1", attributes: { friendly_name: "Humidity", forecast: [] } } };
+    const slots = (field: Mounted): string[] => texts(field, ".slot").slice(0, 2);
+    const past = await show([["sensor.humidity"]], () => Promise.resolve(answer), hass);
+    expect(slots(past)).toEqual(["PastHumidity", "Next daysHumidity · used for 2 of the next 4 hours"]);
+    document.body.replaceChildren();
+
+    const next = await show([[WEATHER, "sensor.humidity"]], () => Promise.resolve(answer), hass);
+    expect(slots(next)[0]).toBe("PastHumidity");
+    expect(next.root.querySelectorAll("input[aria-label='Label 1, past']")).toHaveLength(1);
   });
 
   it.each([
@@ -96,7 +114,7 @@ describe("the graph of an input", () => {
       Promise.resolve({ ...PREVIEW, past: [5, 5], ahead: [5], sources: [null] })
     );
     expect(get(field.root, ".plot path").getAttribute("d")).toBe("M0.5 0.5L1.5 0.5");
-    expect(texts(field, ".scale span")).toEqual(["5 °C"]);
+    expect(texts(field, ".scale")).toEqual(["5 °C"]);
   });
 
   it("keeps every digit of a whole number, such as an air pressure", async () => {
@@ -109,7 +127,7 @@ describe("the graph of an input", () => {
         unit: null,
       })
     );
-    expect(texts(field, ".scale span")).toEqual(["1,013", "-1,008"]);
+    expect(texts(field, ".scale")).toEqual(["-1,008 – 1,013"]);
     pointAt(field, 0.6);
     expect(texts(field, ".legend b")).toEqual(["0.123"]);
     pointAt(field, 0.9);
@@ -121,13 +139,14 @@ describe("the graph of an input", () => {
     const field = await show([[SENSOR, WEATHER]], () =>
       answers++ ? new Promise(() => undefined) : Promise.resolve(PREVIEW)
     );
-    type(get<HTMLInputElement>(field.root, "input[aria-label='Label 1, source 3']"), "sensor.solar");
+    act(() => get(field.root, "[aria-label='Add another to Label 1, next days']").click());
+    type(get<HTMLInputElement>(field.root, "input[aria-label='Label 1, next days, source 2']"), "sensor.solar");
     await wait();
     expect(texts(field, ".plot path")).toHaveLength(3);
-    expect(texts(field, ".note:not(.hint)").filter(Boolean)).toEqual([
-      "Outdoor temperature · has history",
-      "Home temperature · has a forecast, used for 2 of the next 4 hours",
-      "Solar · has a forecast",
+    expect(texts(field, ".note").filter(Boolean)).toEqual([
+      "Outdoor temperature",
+      "Home temperature · used for 2 of the next 4 hours",
+      "Solar",
     ]);
   });
 
@@ -157,11 +176,11 @@ describe("the graph of an input", () => {
     document.body.replaceChildren();
 
     const field = await show([[SENSOR, "sensor.hum"]], () => Promise.resolve(PREVIEW));
-    expect(field.asked).toEqual([[SENSOR, ""]]);
-    type(get<HTMLInputElement>(field.root, "input[aria-label='Label 1, source 2']"), "sensor.humi");
+    expect(field.asked).toEqual([[SENSOR]]);
+    type(get<HTMLInputElement>(field.root, "input[aria-label='Label 1, next days']"), "sensor.humi");
     await wait();
     expect(field.asked).toHaveLength(1);
-    type(get<HTMLInputElement>(field.root, "input[aria-label='Label 1, source 2']"), WEATHER);
+    type(get<HTMLInputElement>(field.root, "input[aria-label='Label 1, next days']"), WEATHER);
     await wait();
     expect(field.asked.at(-1)).toEqual([SENSOR, WEATHER]);
   });
@@ -187,7 +206,7 @@ describe("the graph of what to forecast", () => {
     expect(Array.from(field.root.querySelectorAll(".plot path"), (line) => line.getAttribute("d"))).toEqual([
       "M0.5 1L1.5 0",
     ]);
-    expect(texts(field, ".scale span")).toEqual(["20 °C", "10 °C"]);
+    expect(texts(field, ".scale")).toEqual(["10 °C – 20 °C"]);
     expect(texts(field, "span.to-forecast")).toEqual(["To forecast"]);
     expect(get(field.root, "rect.to-forecast").getAttribute("x")).toBe("2");
 
