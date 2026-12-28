@@ -16,7 +16,7 @@ START = epoch_hour(NOW)
 
 
 async def test_what_is_known_of_an_input(recorded_hass: HomeAssistant, hass_ws_client: WebSocketGenerator) -> None:
-    """The last two days and the next week, with the equation that tells each hour and gaps where nothing does."""
+    """The last week and the next one, with the equation that tells each hour and gaps where nothing does."""
     hass = recorded_hass
     values = np.full(24 * 20, 5.0)
     values[-1] = np.nan
@@ -29,8 +29,8 @@ async def test_what_is_known_of_an_input(recorded_hass: HomeAssistant, hass_ws_c
     await client.send_json_auto_id({"type": "hafo/preview_input", "input": ["sensor.load", "sensor.later"]})
     shown = (await client.receive_json())["result"]
     assert shown == {
-        "start": (START - 48) * 3600,
-        "past": [5] * 47 + [None],
+        "start": (START - 168) * 3600,
+        "past": [5] * 167 + [None],
         "ahead": [7] * 2 + [5] * 166,
         "sources": ["sensor.later"] * 2 + [None] * 166,
         "unit": "kW",

@@ -105,7 +105,7 @@ class Forecaster(ABC):
     def setting_names(cls) -> tuple[str, ...]:
         """Return the settings the setup form asks for, in the order it shows them."""
         inputs = (CONF_INPUTS,) if cls.uses_inputs else ()
-        return *inputs, CONF_OUTPUTS, cls.days_setting, CONF_ADVANCED
+        return CONF_OUTPUTS, *inputs, cls.days_setting, CONF_ADVANCED
 
     @classmethod
     def from_settings(cls, settings: Settings, downloads: Path) -> Self:  # noqa: ARG003

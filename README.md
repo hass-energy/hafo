@@ -146,8 +146,8 @@ See the [HAEO documentation](https://haeo.io/) for details on energy optimizatio
 2. Click **Create Helper**
 3. Search for **Forecast** and select it
 4. Configure your forecast helper:
-    - **Outputs**: The sensors to forecast, or equations of several, such as the house's load minus the air conditioner
-    - **Inputs**: What helps to explain the outputs, for engines that learn from it
+    - **What to forecast**: The sensors to forecast, or equations of several, such as the house's load minus the air conditioner
+    - **Affected by**: Other things that help to explain them, for engines that learn from it
     - **Days to repeat** or **Days to forecast**: How many of the past days to repeat, or how many days ahead to forecast
 
 ## 📊 Forecast Data Format

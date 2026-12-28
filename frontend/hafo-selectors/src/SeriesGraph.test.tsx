@@ -166,3 +166,41 @@ describe("the graph of an input", () => {
     expect(field.asked.at(-1)).toEqual([SENSOR, WEATHER]);
   });
 });
+
+describe("the graph of what to forecast", () => {
+  const showOutput = async (value: string, answer: () => Promise<unknown>): Promise<Mounted & { asked: unknown[] }> => {
+    const asked: unknown[] = [];
+    const callWS = (message: Record<string, unknown>): Promise<unknown> => {
+      asked.push(message["input"]);
+      return answer();
+    };
+    const hass = fakeHass({ callWS, config: { time_zone: "Australia/Sydney" } });
+    const selector = { hafo_equations: { domains: ["sensor"] } };
+    const field = mount("ha-selector-hafo_equations", { hass, selector, value: [value] });
+    await wait();
+    return { ...field, asked };
+  };
+
+  it("draws its history, and leaves the hours ahead empty", async () => {
+    const field = await showOutput(SENSOR, () => Promise.resolve(PREVIEW));
+    expect(field.asked).toEqual([[SENSOR]]);
+    expect(Array.from(field.root.querySelectorAll(".plot path"), (line) => line.getAttribute("d"))).toEqual([
+      "M0.5 1L1.5 0",
+    ]);
+    expect(texts(field, ".scale span")).toEqual(["20 °C", "10 °C"]);
+    expect(texts(field, "span.to-forecast")).toEqual(["To forecast"]);
+    expect(get(field.root, "rect.to-forecast").getAttribute("x")).toBe("2");
+
+    pointAt(field, 0);
+    expect(texts(field, ".legend b")).toEqual(["10 °C"]);
+    pointAt(field, 0.9);
+    expect(texts(field, ".legend span")).toEqual(["Measured"]);
+  });
+
+  it("is only there with history, and once the equation is written", async () => {
+    expect(texts(await showOutput(SENSOR, () => Promise.resolve(null)), ".plot")).toEqual([]);
+    document.body.replaceChildren();
+    const field = await showOutput("sensor.temp", () => Promise.resolve(PREVIEW));
+    expect([field.asked, texts(field, ".plot")]).toEqual([[], []]);
+  });
+});

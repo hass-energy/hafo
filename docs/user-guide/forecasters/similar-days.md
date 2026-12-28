@@ -22,7 +22,7 @@ The [advanced settings](../configuration.md#advanced) change what counts as a sp
 
 An input helps when its future is known better than the output's, such as the outdoor temperature.
 One with a forecast counts with that, and any other with what it usually is at each hour, which often says little.
-[Configuration](../configuration.md#inputs) has which forecasts HAFO can read.
+[Configuration](../configuration.md#affected-by) has which forecasts HAFO can read.
 
 The inputs are optional.
 Without them the days are chosen by whether they are at the weekend and how long ago they were.
@@ -44,8 +44,8 @@ The outdoor temperature had a simulated forecast here, so yours will differ.
 
 | Setting          | Description                       | Default |
 | ---------------- | --------------------------------- | ------- |
-| Inputs           | What helps to explain the outputs | None    |
-| Outputs          | What to forecast                  | -       |
+| What to forecast | The outputs                       | -       |
+| Affected by      | What helps to explain the outputs | None    |
 | Days to forecast | How many days ahead to forecast   | 3       |
 
 An output needs ten days of hourly statistics.

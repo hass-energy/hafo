@@ -32,7 +32,7 @@ In tests on one home's sensors, the error of Typical week was 19% lower than tha
 
 | Setting          | Description                     | Default |
 | ---------------- | ------------------------------- | ------- |
-| Outputs          | What to forecast                | -       |
+| What to forecast | The outputs                     | -       |
 | Days to forecast | How many days ahead to forecast | 3       |
 
 An output needs a day of hourly statistics, and a week before both weekdays and a weekend are in them.

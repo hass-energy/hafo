@@ -8,7 +8,8 @@
   },
   "equations": {
     "options": {
-      "remove": "Remove {name}"
+      "remove": "Remove {name}",
+      "to_forecast": "To forecast"
     }
   },
   "inputs": {

@@ -3,8 +3,8 @@ import type { JSX } from "preact";
 import { edited, EquationList } from "./EquationList";
 import { Field } from "./Field";
 import type { StringKey } from "./i18n";
-import { InputGraph } from "./InputGraph";
 import type { FieldContext } from "./selector-element";
+import { SeriesGraph } from "./SeriesGraph";
 import { knowledgeOf, useInputPreview, useStatistics } from "./sources";
 import type { Knowledge } from "./sources";
 import type { Input, InputsSelectorConfig } from "./types";
@@ -86,7 +86,7 @@ function InputCard({ context, name, input, statistics, onChange, onRemove }: Inp
         hint={input.length > 0 && <div class="note hint">{t(missing(known))}</div>}
       />
       {known.some(({ history }) => history) && preview !== null && (
-        <InputGraph hass={hass} name={name} preview={preview} t={t} />
+        <SeriesGraph hass={hass} name={name} preview={preview} t={t} />
       )}
     </li>
   );

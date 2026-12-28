@@ -21,7 +21,7 @@ The [advanced settings](../configuration.md#advanced) change that.
 
 An input helps when its future is known better than the output's, such as the outdoor temperature.
 One with a forecast counts with that, and any other with what it usually is at each hour, which often says little.
-[Configuration](../configuration.md#inputs) has which forecasts HAFO can read.
+[Configuration](../configuration.md#affected-by) has which forecasts HAFO can read.
 
 The inputs are optional.
 Without them the forecast follows from the output's own history.
@@ -82,8 +82,8 @@ Expect it to take a few seconds on a small one such as a Raspberry Pi.
 
 | Setting          | Description                       | Default |
 | ---------------- | --------------------------------- | ------- |
-| Inputs           | What helps to explain the outputs | None    |
-| Outputs          | What to forecast                  | -       |
+| What to forecast | The outputs                       | -       |
+| Affected by      | What helps to explain the outputs | None    |
 | Days to forecast | How many days ahead to forecast   | 3       |
 
 These are in the **Advanced** section:

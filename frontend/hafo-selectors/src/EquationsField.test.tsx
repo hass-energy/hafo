@@ -10,7 +10,8 @@ afterEach(() => {
 
 function show(value: string[] | undefined, more = {}): Mounted {
   const selector = { hafo_equations: { domains: ["sensor"] } };
-  return mount("ha-selector-hafo_equations", { hass: fakeHass(), selector, value, ...more });
+  const hass = fakeHass({ callWS: () => Promise.resolve(null) });
+  return mount("ha-selector-hafo_equations", { hass, selector, value, ...more });
 }
 
 const boxes = ({ root }: Mounted): HTMLInputElement[] => Array.from(root.querySelectorAll("input"));
