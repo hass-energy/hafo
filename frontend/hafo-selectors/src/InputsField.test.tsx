@@ -119,6 +119,15 @@ describe("the box that something is in", () => {
     expect(boxes(field)).toEqual([[SENSOR], ["sensor.humidity"]]);
     expect(texts(field, ".note")).toEqual(["Outdoor temperature", "Humidity · has no forecast that HAFO can use"]);
   });
+
+  it("still asks for the real sensor when a forecast with a history of its own is picked first", async () => {
+    const field = await showWithStatistics([]);
+    type(box(field, NEXT), "sensor.solar");
+    expect(texts(field, ".input:first-child .slot:first-child .note")).toEqual(["Solar"]);
+    expect(box(field, PAST).placeholder).toBe("Choose a sensor");
+    type(box(field, PAST), "sensor.source");
+    expect(field.reported.at(-1)).toEqual([["sensor.source", "sensor.solar"]]);
+  });
 });
 
 describe("what is wrong with an equation", () => {

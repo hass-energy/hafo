@@ -93,7 +93,7 @@ describe("the graph of an input", () => {
 
     const next = await show([[WEATHER, "sensor.humidity"]], () => Promise.resolve(answer), hass);
     expect(slots(next)[0]).toBe("PastHumidity");
-    expect(next.root.querySelectorAll("input[aria-label='Label 1, past']")).toHaveLength(0);
+    expect(next.root.querySelectorAll("input[aria-label='Label 1, past']")).toHaveLength(1);
   });
 
   it.each([

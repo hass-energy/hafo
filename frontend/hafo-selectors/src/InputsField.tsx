@@ -140,7 +140,8 @@ function InputCard({ context, name, input, statistics, onChange, onRemove }: Inp
           about={about[slot]}
           offer={offers[slot]}
           addLabel={t("inputs.options.add", { name: label })}
-          isFilled={slots[slot].length + also[slot].length > 0}
+          // The history of a forecast sensor is seldom that of the real thing, so the past still asks for a sensor
+          isFilled={slots[slot].length > 0 || (slot === "next" && also.next.length > 0)}
         />
       </div>
     );

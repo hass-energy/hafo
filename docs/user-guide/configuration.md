@@ -51,7 +51,7 @@ Each input is one thing, such as the outdoor temperature, with a box for each ha
 - **Next days** is what it is going to be, from something that has a forecast of it.
 
 For the outdoor temperature, that is your own sensor and the temperature of a weather entity.
-A sensor that has both fills both boxes.
+A sensor that has both counts for both.
 
 **Next days** can be left empty.
 The input then follows its usual pattern, which is the average of its last few days at the same hour.
