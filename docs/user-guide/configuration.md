@@ -45,24 +45,25 @@ These are the inputs of the forecast: other things that help to explain the outp
 They are written the same way as outputs, and all outputs use all of them.
 Only forecasters that learn from inputs ask for this, and it can be left empty.
 
-A forecast needs to know what an input was until now, and what it is going to be.
-So each input is one thing, with a list of everything that knows about it:
+Each input is one thing, such as the outdoor temperature, with a box for each half of its graph:
 
-- **History** comes from the recorder, so at least one source needs hourly statistics, just like an output.
-- **A forecast** comes from the sources that have one.
+- **Past** is what it was until now, from the hourly statistics of a sensor.
+- **Next days** is what it is going to be, from something that has a forecast of it.
 
 For the outdoor temperature, that is your own sensor and the temperature of a weather entity.
-Below each source, the form says whether it has history, a forecast or both.
+A sensor that has both fills both boxes.
 
-Once a source has history, a graph shows what they add up to, over the last week and the next one.
-Point at an hour to see which source it is from.
-The dashed part is where no forecast covers the input, and it follows its usual pattern.
-Below each source with a forecast is how many of those hours it is used for, which is 0 when the sources above it already know all of them.
+**Next days** can be left empty.
+The input then follows its usual pattern, which is the average of its last few days at the same hour.
+So do the hours that a forecast doesn't cover, which are the dashed part of the graph.
 
-The order only matters where several sources know the same time, and then the first of them counts.
-The others fill in the times that it doesn't know, such as one sensor with the forecast of today and another with that of tomorrow.
+The graph shows the last week and the next one, and pointing at an hour tells where it is from.
+Below each forecast is how many of the next hours it is used for.
+
+The plus below a box adds another to it, such as one sensor with the forecast of today and another with that of tomorrow.
+Where several know the same time, the first of them counts, and the others fill in the times that it doesn't know.
 An equation of several forecasts only knows the times that all of them cover.
-The input is in the unit of the first source with history.
+The input is in the unit of the first sensor with history.
 
 These have a forecast that HAFO can read:
 
@@ -90,7 +91,7 @@ These have a forecast that HAFO can read:
     | Volcast                   | Solar power                            |
 
 Solar integrations have a sensor for each day.
-Add your own solar power sensor, then today's forecast, tomorrow's and so on, to cover all of the days to forecast.
+Put your own solar power sensor in **Past**, and today's forecast, tomorrow's and so on in **Next days**, to cover all of the days to forecast.
 These sensors show the energy of a day in kWh, but HAFO reads the power of each hour from them, so they go with a sensor in W or kW.
 When there are several for a day, such as one for each side of the roof, add them up in an equation:
 
@@ -100,9 +101,7 @@ sensor.today_east + sensor.today_west
 
 Forecasts can have any interval, such as 5 or 30 minutes, and HAFO turns them into the average of each hour.
 
-In an hour that no forecast covers, the input follows its usual pattern, which is the average of its last few days at the same hour.
-So an input can do without a forecast.
-An equation where only some of the sensors have a forecast still counts with those, and only the others follow their usual pattern.
+An equation in **Past** where only some of the sensors have a forecast still counts with those, and only the others follow their usual pattern.
 
 ### Days to forecast
 

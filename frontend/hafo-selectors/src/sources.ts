@@ -77,9 +77,10 @@ export function useInputPreview(
   return isOfAnother ? undefined : preview;
 }
 
-function hasForecast(hass: SelectorHass, id: string, attributes: string[]): boolean {
+/** Return whether an entity publishes a forecast. */
+export function hasForecast(hass: SelectorHass | null, id: string, attributes: string[]): boolean {
   const [domain, name, value] = id.split(".");
-  const found = hass.states[`${domain}.${name}`]?.attributes ?? {};
+  const found = hass?.states[`${domain}.${name}`]?.attributes ?? {};
   return value === undefined
     ? attributes.some((attribute) => attribute in found)
     : (Number(found["supported_features"]) & FORECAST_HOURLY) !== 0;
