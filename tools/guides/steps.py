@@ -38,8 +38,8 @@ type Limit = float | str
 class Filled(TypedDict, total=False):
     """What to fill in the form with."""
 
-    inputs: Sequence[Sequence[str]]
     outputs: Sequence[str]
+    inputs: Sequence[Sequence[str]]
     history_days: int
     forecast_days: int
     lowest: Limit
@@ -153,12 +153,12 @@ class Steps:
         self.page.locator("ha-sidebar").wait_for()
 
     def _fill_form(self, settings: Filled) -> None:
+        for number, equation in enumerate(settings.get("outputs", ()), start=1):
+            self._write_equation(f"{_FORM['data']['outputs']} {number}", equation)
         for number, sources in enumerate(settings.get("inputs", ()), start=1):
             label = f"{_FORM['data']['inputs']} {number}"
             for position, equation in enumerate(sources, start=1):
                 self._write_equation(label if position == 1 else _SOURCE.format(name=label, number=position), equation)
-        for number, equation in enumerate(settings.get("outputs", ()), start=1):
-            self._write_equation(f"{_FORM['data']['outputs']} {number}", equation)
         for name in (CONF_HISTORY_DAYS, CONF_FORECAST_DAYS):
             if (days := settings.get(name)) is not None:
                 box = self._dialog.get_by_role("spinbutton", name=_FORM["data"][name])

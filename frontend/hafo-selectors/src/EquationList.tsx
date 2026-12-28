@@ -20,13 +20,15 @@ export interface EquationListProps {
   onRemove: (position: number) => void;
   /** Return what to say about an equation, besides its names. */
   about?: (equation: string) => string;
+  /** Return what goes below an equation. */
+  below?: (equation: string, name: string) => ComponentChildren;
   /** What goes above the empty box. */
   hint?: ComponentChildren;
 }
 
 /** Boxes for equations of entities, with an empty box below them that adds one. */
 export function EquationList(props: EquationListProps): JSX.Element {
-  const { hass, equations, domains, labelOf, disabled, t, onEdit, onRemove, about, hint } = props;
+  const { hass, equations, domains, labelOf, disabled, t, onEdit, onRemove, about, below, hint } = props;
   const list = useRef<HTMLUListElement>(null);
 
   const remove = (position: number): void => {
@@ -64,6 +66,7 @@ export function EquationList(props: EquationListProps): JSX.Element {
             )}
           </div>
           <div class="note">{[withNames(hass, equation), about?.(equation)].filter(Boolean).join(" · ")}</div>
+          {position < equations.length && below?.(equation, labelOf(position))}
         </li>
       ))}
     </ul>

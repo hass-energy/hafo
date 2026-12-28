@@ -85,6 +85,12 @@ function hasForecast(hass: SelectorHass, id: string, attributes: string[]): bool
     : (Number(found["supported_features"]) & FORECAST_HOURLY) !== 0;
 }
 
+/** Return whether there are entities in an equation, and none that is still being typed. */
+export function isWritten(hass: SelectorHass | null, equation: string): boolean {
+  const entities = entitiesIn(equation);
+  return entities.length > 0 && entities.every((id) => isKnown(hass, id));
+}
+
 /** Return what an equation tells, or null while that isn't clear, as with an entity that is still being typed. */
 export function knowledgeOf(
   hass: SelectorHass | null,
@@ -92,10 +98,10 @@ export function knowledgeOf(
   statistics: ReadonlySet<string> | null,
   forecastAttributes: string[]
 ): Knowledge | null {
-  const entities = entitiesIn(equation);
-  if (hass === null || statistics === null || entities.length === 0 || !entities.every((id) => isKnown(hass, id))) {
+  if (hass === null || statistics === null || !isWritten(hass, equation)) {
     return null;
   }
+  const entities = entitiesIn(equation);
   return {
     history: entities.every((id) => statistics.has(id)),
     forecast: entities.every((id) => hasForecast(hass, id, forecastAttributes)),

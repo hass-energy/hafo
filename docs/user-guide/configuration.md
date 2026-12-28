@@ -8,18 +8,18 @@ HAFO creates forecast helpers through the Home Assistant UI.
 2. Click **Create Helper**
 3. Search for **Forecast** and select it
 4. Choose how to forecast, see [Forecasters](forecasters/index.md)
-5. Choose the outputs and the other settings
+5. Choose what to forecast, what affects it, and the other settings
 6. Click **Submit**
 
 The first time after installing HAFO, step 3 asks you to reload the page, so that it has everything the form needs.
 Start again after that.
-If the box for the outputs is missing later on, reload the page as well.
+If the box for what to forecast is missing later on, reload the page as well.
 
 ## Configuration Options
 
-### Outputs
+### What to forecast
 
-What to forecast.
+These are the outputs of the forecast.
 Each output gets a forecast sensor of its own.
 
 Type part of a name to find a sensor.
@@ -36,9 +36,12 @@ Units are converted where they can be, so one sensor can be in W and another in 
 The result is in the unit of the first one.
 An hour that any of the sensors has no reading for is left out.
 
-### Inputs
+A graph shows the last week of each output.
+Every forecaster learns from the output's own history, so it doesn't have to be an input as well.
 
-What helps to explain the outputs, such as the outdoor temperature.
+### Affected by
+
+These are the inputs of the forecast: other things that help to explain the outputs, such as the outdoor temperature.
 They are written the same way as outputs, and all outputs use all of them.
 Only forecasters that learn from inputs ask for this, and it can be left empty.
 
@@ -51,7 +54,7 @@ So each input is one thing, with a list of everything that knows about it:
 For the outdoor temperature, that is your own sensor and the temperature of a weather entity.
 Below each source, the form says whether it has history, a forecast or both.
 
-Once a source has history, a graph shows what they add up to, over the last two days and the next seven.
+Once a source has history, a graph shows what they add up to, over the last week and the next one.
 Point at an hour to see which source it is from.
 The dashed part is where no forecast covers the input, and it follows its usual pattern.
 Below each source with a forecast is how many of those hours it is used for, which is 0 when the sources above it already know all of them.

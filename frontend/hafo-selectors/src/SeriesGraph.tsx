@@ -49,21 +49,24 @@ function lineOf(hours: Hour[], kind: Kind, heightOf: (value: number) => number):
   return line;
 }
 
-interface InputGraphProps {
+interface SeriesGraphProps {
   hass: SelectorHass | null;
   name: string;
   /** What to show, or undefined while it is not there yet. */
   preview: InputPreview | undefined;
+  /** Whether the hours ahead are what is to be forecast, and so left empty. */
+  isToForecast?: boolean;
   t: Translate;
 }
 
-/** The values of an input over the last days and the next ones, where pointing at an hour tells what it is from. */
-export function InputGraph({ hass, name, preview, t }: InputGraphProps): JSX.Element {
+/** The values of a series over the last days and the next ones, where pointing at an hour tells what it is from. */
+export function SeriesGraph({ hass, name, preview, isToForecast = false, t }: SeriesGraphProps): JSX.Element {
   const [pointed, setPointed] = useState<number | null>(null);
   const language = hass?.language;
   const timeZone = hass?.config?.time_zone;
   const graph = useMemo(() => {
-    const hours = preview === undefined ? [] : hoursOf(preview);
+    const all = preview === undefined ? [] : hoursOf(preview);
+    const hours = isToForecast ? all.filter(({ kind }) => kind === "measured") : all;
     const values = hours.flatMap(({ value }) => (value === null ? [] : [value]));
     const [lowest, highest] = [Math.min(...values), Math.max(...values)];
     // A value that never changes is a line through the middle
@@ -71,6 +74,7 @@ export function InputGraph({ hass, name, preview, t }: InputGraphProps): JSX.Ele
     const zone = timeZone === undefined ? {} : { timeZone };
     const hourOfDay = new Intl.DateTimeFormat("en", { hour: "numeric", hourCycle: "h23", ...zone });
     return {
+      width: all.length,
       hours,
       heightOf,
       scale: values.length === 0 ? [] : [...new Set([highest, lowest])],
@@ -79,22 +83,22 @@ export function InputGraph({ hass, name, preview, t }: InputGraphProps): JSX.Ele
       dayName: new Intl.DateTimeFormat(language, { weekday: "short", ...zone }),
       timeName: new Intl.DateTimeFormat(language, { weekday: "short", hour: "numeric", minute: "2-digit", ...zone }),
     };
-  }, [preview, language, timeZone]);
+  }, [preview, isToForecast, language, timeZone]);
 
-  const { hours, heightOf, scale, lines, midnights, dayName, timeName } = graph;
+  const { width, hours, heightOf, scale, lines, midnights, dayName, timeName } = graph;
   const written = (value: number): string => {
     // Three digits are enough, but a whole number keeps all of its own
     const digits = Math.abs(value) < 100 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 0 };
     return [new Intl.NumberFormat(language, digits).format(value), preview?.unit].filter(Boolean).join(" ");
   };
-  const across = (index: number): string => `${(index / hours.length) * 100}%`;
+  const across = (index: number): string => `${(index / width) * 100}%`;
   const hour = pointed === null ? undefined : hours[pointed];
   const height = hour?.value == null ? null : heightOf(hour.value);
 
   const point = (event: JSX.TargetedPointerEvent<HTMLElement>): void => {
-    const { left, width } = event.currentTarget.getBoundingClientRect();
-    const index = Math.floor(((event.clientX - left) / width) * hours.length);
-    setPointed(Math.min(Math.max(index, 0), hours.length - 1));
+    const plot = event.currentTarget.getBoundingClientRect();
+    const index = Math.floor(((event.clientX - plot.left) / plot.width) * width);
+    setPointed(Math.min(Math.max(index, 0), width - 1));
   };
 
   return (
@@ -112,7 +116,10 @@ export function InputGraph({ hass, name, preview, t }: InputGraphProps): JSX.Ele
         onPointerMove={point}
         onPointerLeave={() => setPointed(null)}
       >
-        <svg viewBox={`0 0 ${Math.max(hours.length, 1)} 1`} preserveAspectRatio="none">
+        <svg viewBox={`0 0 ${Math.max(width, 1)} 1`} preserveAspectRatio="none">
+          {hours.length < width && (
+            <rect class="to-forecast" x={hours.length} width={width - hours.length} y="0" height="1" />
+          )}
           {midnights.map((index) => (
             <line key={index} class="midnight" x1={index} x2={index} y1="0" y2="1" />
           ))}
@@ -122,8 +129,15 @@ export function InputGraph({ hass, name, preview, t }: InputGraphProps): JSX.Ele
           {lines.map(({ kind, line }) => (
             <path key={kind} class={kind} d={line} />
           ))}
-          {pointed !== null && <line class="now" x1={pointed + 0.5} x2={pointed + 0.5} y1="0" y2="1" />}
+          {pointed !== null && hour !== undefined && (
+            <line class="now" x1={pointed + 0.5} x2={pointed + 0.5} y1="0" y2="1" />
+          )}
         </svg>
+        {hours.length < width && (
+          <span class="to-forecast" style={{ left: across(hours.length) }}>
+            {t("equations.options.to_forecast")}
+          </span>
+        )}
         {pointed !== null && hour !== undefined && height !== null && (
           <span class={`dot ${hour.kind}`} style={{ left: across(pointed + 0.5), top: `${height * 100}%` }} />
         )}
@@ -132,7 +146,7 @@ export function InputGraph({ hass, name, preview, t }: InputGraphProps): JSX.Ele
         {midnights.map((index) => (
           // A name at the very end has no room
           <span key={index} style={{ left: across(index) }}>
-            {index < hours.length * 0.95 && dayName.format(hours[index]?.time)}
+            {index < width * 0.95 && dayName.format(hours[index]?.time)}
           </span>
         ))}
       </div>

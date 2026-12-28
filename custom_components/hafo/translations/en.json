@@ -27,11 +27,11 @@
         "data": {
           "forecast_days": "Days to forecast",
           "history_days": "Days to repeat",
-          "inputs": "Inputs",
-          "outputs": "Outputs"
+          "inputs": "Affected by",
+          "outputs": "What to forecast"
         },
         "data_description": {
-          "inputs": "What the outputs depend on, such as the outdoor temperature.",
+          "inputs": "Such as the outdoor temperature.",
           "outputs": "Sensors, or equations such as sensor.house - sensor.car."
         },
         "sections": {
@@ -80,11 +80,11 @@
         "data": {
           "forecast_days": "Days to forecast",
           "history_days": "Days to repeat",
-          "inputs": "Inputs",
-          "outputs": "Outputs"
+          "inputs": "Affected by",
+          "outputs": "What to forecast"
         },
         "data_description": {
-          "inputs": "What the outputs depend on, such as the outdoor temperature.",
+          "inputs": "Such as the outdoor temperature.",
           "outputs": "Sensors, or equations such as sensor.house - sensor.car."
         },
         "sections": {
@@ -124,7 +124,7 @@
         "search_placeholder": "Search by name or entity ID"
       }
     },
-    "equations": { "options": { "remove": "Remove {name}" } },
+    "equations": { "options": { "remove": "Remove {name}", "to_forecast": "To forecast" } },
     "inputs": {
       "options": {
         "add_any": "Its forecast for other days (optional)",

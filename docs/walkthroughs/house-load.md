@@ -17,19 +17,20 @@ Most weather integrations have one, such as the one that Home Assistant sets up 
 Choose **Chronos-3**, which is the most accurate for most sensors.
 HAFO downloads its model of 93 MB the first time, and [Forecasters](../user-guide/forecasters/index.md) has the ones that need no download.
 
-The outdoor temperature is an **input**, as it helps to explain what the house uses.
-Your own sensor knows what it was until now, and the weather entity what it is going to be, so both go into the same input.
-The graph below them shows the two joined together.
-
-The **output** is an equation: the house load minus the air conditioner.
+**What to forecast** is an equation: the house load minus the air conditioner.
 Type the start of a sensor's name and pick it from the list, type a minus, and pick the other one.
 One of these sensors is in kW and the other in W, which HAFO takes care of.
+The graph below it shows the history that the forecast is made from.
+
+It is **affected by** the outdoor temperature.
+Your own sensor knows what that was until now, and the weather entity what it is going to be, so both go into the same box.
+The graph below them shows the two joined together.
 
 ```guide
 add_forecast(
     "chronos_3",
-    inputs=[["Outdoor temperature", "Home temperature"]],
     outputs=["House load - Air conditioner"],
+    inputs=[["Outdoor temperature", "Home temperature"]],
 )
 check_forecast(
     "House load - Air conditioner",
@@ -51,6 +52,6 @@ show_forecast("House load - Air conditioner")
 
 ## Next steps
 
-- [Inputs](../user-guide/configuration.md#inputs): what else can forecast an input, and what happens without it
+- [Affected by](../user-guide/configuration.md#affected-by): what else can forecast an input, and what happens without it
 - [Chronos-3](../user-guide/forecasters/chronos-3.md): how it works, and how much history to show it
 - [Likely range](../user-guide/likely-range.md): how far off the forecast may be

@@ -62,6 +62,10 @@ export const SELECTOR_STYLES = `
 .plot path, .plot line { fill: none; vector-effect: non-scaling-stroke; }
 .plot path { stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .midnight { stroke: var(--divider-color); }
+rect.to-forecast { fill: var(--primary-color); opacity: 0.12; }
+span.to-forecast {
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%); text-align: center; pointer-events: none;
+}
 .now { stroke: var(--secondary-text-color); }
 .graph .measured { stroke: var(--primary-text-color); border-color: var(--primary-text-color); }
 .graph .predicted { stroke: var(--primary-color); border-color: var(--primary-color); }

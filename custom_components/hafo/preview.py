@@ -1,4 +1,4 @@
-"""Show in the form what is known of an input, before a forecast is made with it."""
+"""Show in the form what is known of an input or an output, before a forecast is made with it."""
 
 from typing import Any, Final  # noqa: TID251 (Home Assistant's type of a message)
 
@@ -16,7 +16,7 @@ from .inputs import async_get_inputs, entities_used
 from .settings import Input
 
 # What is shown
-PAST_HOURS: Final = 2 * HOURS_PER_DAY
+PAST_HOURS: Final = 7 * HOURS_PER_DAY
 HOURS_AHEAD: Final = 7 * HOURS_PER_DAY
 # What the usual pattern is found from, which has to go further back than the hours ahead
 HISTORY_HOURS: Final = 28 * HOURS_PER_DAY
