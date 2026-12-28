@@ -60,14 +60,12 @@ class Steps:
 
     def start(self) -> None:
         """Open Home Assistant, past the reload that HAFO asks for the first time."""
-        self.page.goto(self.live.url)
-        self.page.locator("ha-sidebar").wait_for()
+        self._open_home()
         with self.capture.paused():
             self._open_helpers()
             self._choose_integration()
             self._dialog.get_by_text(_ENGLISH["config"]["abort"]["reload_page"]).wait_for()
-        self.page.goto(self.live.url)
-        self.page.locator("ha-sidebar").wait_for()
+        self._open_home()
 
     def add_forecast(self, forecaster: str, **settings: Unpack[Filled]) -> None:
         """Create a forecast. Outputs and inputs are equations of the names of entities.
@@ -126,6 +124,12 @@ class Steps:
         self._button("Finish").wait_for(timeout=FORECAST_MS)
         self.capture.click(self._button("Finish"), "Finish")
         self.live.settle()
+
+    def _open_home(self) -> None:
+        self.page.goto(self.live.url)
+        self.page.locator("ha-sidebar").wait_for()
+        # Until its first dashboard is open, Home Assistant goes there whatever is clicked
+        self.page.wait_for_url("**/lovelace/*")
 
     def _open_helpers(self) -> None:
         if self.page.url.endswith("/config/helpers"):

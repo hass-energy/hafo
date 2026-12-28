@@ -75,8 +75,9 @@ class LiveHomeAssistant:
         self.run(self.hass.async_block_till_done(wait_background_tasks=True))
 
     def configure(self, context: BrowserContext) -> None:
-        """Give a browser the same time as Home Assistant."""
+        """Give a browser the same time as Home Assistant, and have it show all of Home Assistant's texts."""
         context.clock.set_fixed_time(dt_util.utcnow())
+        context.add_init_script(path=Path(__file__).with_name("ordered_timers.js"))
 
     @contextmanager
     def running(self, config: Path) -> Generator[None]:
